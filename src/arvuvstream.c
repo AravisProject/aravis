@@ -317,6 +317,7 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
 {
 	ArvUvStreamBufferContext *ctx = transfer->user_data;
 	ArvUvspPacket *packet = (ArvUvspPacket*)transfer->buffer;
+	guint16 trailer_status;
 
         if (ctx->buffer != NULL) {
                 if (ctx->is_aborting) {
@@ -329,6 +330,14 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
 
                                         if (arv_uvsp_packet_get_packet_type (packet) != ARV_UVSP_PACKET_TYPE_TRAILER) {
                                                 arv_warning_stream_thread ("Unexpected packet type (was expecting trailer packet)");
+                                                ctx->buffer->priv->status = ARV_BUFFER_STATUS_MISSING_PACKETS;
+                                                break;
+                                        }
+
+                                        /* A device that provided an incorrect or broken payload signals this in the trailer status. */
+                                        trailer_status = GUINT16_FROM_LE (((ArvUvspTrailer *) packet)->infos.status);
+                                        if (trailer_status != 0) {
+                                                arv_warning_stream_thread ("Trailer status 0x%04x", trailer_status);
                                                 ctx->buffer->priv->status = ARV_BUFFER_STATUS_MISSING_PACKETS;
                                                 break;
                                         }
