@@ -24,3 +24,14 @@ RapsberryPi or Nvidia Jetson boards. The function to use is
 `arv-viewer` and `arv-camera-test` can use the asynchronous API if `usb-mode`
 option is set to `async`. Similarly, the GStreamer plugin is using the
 asynchronous API if `usb-mode` property is set to `async`.
+
+## Stream channels
+
+On devices with more than one stream channel, `arv_camera_select_stream_channel()`
+selects the channel of the next created stream, and
+`arv_camera_get_n_stream_channels()` gives the number of channels:
+
+```c
+arv_camera_select_stream_channel (camera, 1, NULL);
+stream = arv_camera_create_stream (camera, NULL, NULL, NULL, NULL);
+```
