@@ -167,6 +167,71 @@ arv_camera_create_stream (ArvCamera *camera, ArvStreamCallback callback, gpointe
 	return arv_device_create_stream (priv->device, callback, user_data, destroy, error);
 }
 
+/**
+ * arv_camera_get_n_stream_channels:
+ * @camera: a #ArvCamera
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Returns: the number of stream channels.
+ *
+ * Since: 0.10.0
+ */
+
+gint
+arv_camera_get_n_stream_channels (ArvCamera *camera, GError **error)
+{
+	ArvCameraPrivate *priv = arv_camera_get_instance_private (camera);
+
+	g_return_val_if_fail (ARV_IS_CAMERA (camera), 0);
+
+	return arv_device_get_n_stream_channels (priv->device, error);
+}
+
+/**
+ * arv_camera_select_stream_channel:
+ * @camera: a #ArvCamera
+ * @channel_id: id of the channel to select
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Selects the stream channel of the next stream created by arv_camera_create_stream(). Negative @channel_id is
+ * ignored.
+ *
+ * Since: 0.10.0
+ */
+
+void
+arv_camera_select_stream_channel (ArvCamera *camera, gint channel_id, GError **error)
+{
+	ArvCameraPrivate *priv = arv_camera_get_instance_private (camera);
+
+	g_return_if_fail (ARV_IS_CAMERA (camera));
+
+	if (channel_id < 0)
+		return;
+
+	arv_device_select_stream_channel (priv->device, channel_id, error);
+}
+
+/**
+ * arv_camera_get_current_stream_channel:
+ * @camera: a #ArvCamera
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Returns: the current stream channel id.
+ *
+ * Since: 0.10.0
+ */
+
+gint
+arv_camera_get_current_stream_channel (ArvCamera *camera, GError **error)
+{
+	ArvCameraPrivate *priv = arv_camera_get_instance_private (camera);
+
+	g_return_val_if_fail (ARV_IS_CAMERA (camera), 0);
+
+	return arv_device_get_current_stream_channel (priv->device, error);
+}
+
 /* Device control */
 
 /**
@@ -3601,6 +3666,7 @@ arv_camera_gv_get_n_network_interfaces (ArvCamera *camera, GError **error)
  * Returns: the number of supported stream channels.
  *
  * Since: 0.8.0
+ * Deprecated: 0.10.0: Use arv_camera_get_n_stream_channels() instead.
  */
 
 gint
@@ -3608,7 +3674,7 @@ arv_camera_gv_get_n_stream_channels (ArvCamera *camera, GError **error)
 {
 	g_return_val_if_fail (arv_camera_is_gv_device (camera), 0);
 
-	return arv_camera_get_integer (camera, "ArvGevStreamChannelCount", error);
+	return arv_camera_get_n_stream_channels (camera, error);
 }
 
 /**
@@ -3623,6 +3689,7 @@ arv_camera_gv_get_n_stream_channels (ArvCamera *camera, GError **error)
  * be protected using [method@ArvCamera.lock_genicam].
  *
  * Since: 0.8.0
+ * Deprecated: 0.10.0: Use arv_camera_select_stream_channel() instead.
  */
 
 void
@@ -3633,7 +3700,7 @@ arv_camera_gv_select_stream_channel (ArvCamera *camera, gint channel_id, GError 
 
 	g_return_if_fail (arv_camera_is_gv_device (camera));
 
-	arv_camera_set_integer (camera, "ArvGevStreamChannelSelector", channel_id, error);
+	arv_camera_select_stream_channel (camera, channel_id, error);
 }
 
 /**
@@ -3644,6 +3711,7 @@ arv_camera_gv_select_stream_channel (ArvCamera *camera, gint channel_id, GError 
  * Returns: The current stream channel id.
  *
  * Since: 0.8.0
+ * Deprecated: 0.10.0: Use arv_camera_get_current_stream_channel() instead.
  */
 
 int
@@ -3651,7 +3719,7 @@ arv_camera_gv_get_current_stream_channel (ArvCamera *camera, GError **error)
 {
 	g_return_val_if_fail (arv_camera_is_gv_device (camera), 0);
 
-	return arv_camera_get_integer (camera, "ArvGevStreamChannelSelector", error);
+	return arv_camera_get_current_stream_channel (camera, error);
 }
 
 /**
