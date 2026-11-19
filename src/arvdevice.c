@@ -133,6 +133,74 @@ arv_device_create_stream (ArvDevice *device,
 }
 
 /**
+ * arv_device_get_n_stream_channels:
+ * @device: a #ArvDevice
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Returns: the number of stream channels.
+ *
+ * Since: 0.10.0
+ */
+
+gint
+arv_device_get_n_stream_channels (ArvDevice *device, GError **error)
+{
+	g_return_val_if_fail (ARV_IS_DEVICE (device), 0);
+
+	if (ARV_DEVICE_GET_CLASS (device)->get_n_stream_channels == NULL)
+		return 1;
+
+	return ARV_DEVICE_GET_CLASS (device)->get_n_stream_channels (device, error);
+}
+
+/**
+ * arv_device_select_stream_channel:
+ * @device: a #ArvDevice
+ * @channel_id: id of the channel to select
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Selects the stream channel of the next stream created by arv_device_create_stream().
+ *
+ * Since: 0.10.0
+ */
+
+void
+arv_device_select_stream_channel (ArvDevice *device, gint channel_id, GError **error)
+{
+	g_return_if_fail (ARV_IS_DEVICE (device));
+
+	if (ARV_DEVICE_GET_CLASS (device)->select_stream_channel == NULL) {
+		if (channel_id != 0)
+			g_set_error (error, ARV_DEVICE_ERROR, ARV_DEVICE_ERROR_NO_STREAM_CHANNEL,
+				     "Stream channel %d not found", channel_id);
+		return;
+	}
+
+	ARV_DEVICE_GET_CLASS (device)->select_stream_channel (device, channel_id, error);
+}
+
+/**
+ * arv_device_get_current_stream_channel:
+ * @device: a #ArvDevice
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Returns: the current stream channel id.
+ *
+ * Since: 0.10.0
+ */
+
+gint
+arv_device_get_current_stream_channel (ArvDevice *device, GError **error)
+{
+	g_return_val_if_fail (ARV_IS_DEVICE (device), 0);
+
+	if (ARV_DEVICE_GET_CLASS (device)->get_current_stream_channel == NULL)
+		return 0;
+
+	return ARV_DEVICE_GET_CLASS (device)->get_current_stream_channel (device, error);
+}
+
+/**
  * arv_device_read_memory:
  * @device: a #ArvDevice
  * @address: memory address
