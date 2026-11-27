@@ -224,6 +224,7 @@ library_private_headers = [
 	'arvgcconverterprivate.h',
 	'arvgcdefaultsprivate.h',
 	'arvgcfeaturenodeprivate.h',
+	'arvgcnodeprivate.h',
 	'arvgcregisternodeprivate.h',
 	'arvgcswissknifeprivate.h',
 	'arvgvcpprivate.h',
