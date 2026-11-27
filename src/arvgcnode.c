@@ -28,7 +28,7 @@
  * types of Genicam nodes.
  */
 
-#include <arvgcnode.h>
+#include <arvgcnodeprivate.h>
 #include <arvgc.h>
 #include <arvmisc.h>
 #include <arvdebug.h>
@@ -55,6 +55,39 @@ ArvGc *
 arv_gc_node_get_genicam	(ArvGcNode *gc_node)
 {
 	return ARV_GC (arv_dom_node_get_owner_document (ARV_DOM_NODE (gc_node)));
+}
+
+/*
+ * arv_gc_node_lock_genicam:
+ * @gc_node: (nullable): a #ArvGcNode
+ *
+ * Locks the Genicam data @gc_node belongs to.
+ *
+ * Returns: (transfer none) (nullable): the locked #ArvGc, to be passed to arv_gc_node_unlock_genicam().
+ */
+
+ArvGc *
+arv_gc_node_lock_genicam (ArvGcNode *gc_node)
+{
+	ArvGc *genicam;
+
+	if (!ARV_IS_GC_NODE (gc_node))
+		return NULL;
+
+	genicam = arv_gc_node_get_genicam (gc_node);
+	if (!ARV_IS_GC (genicam))
+		return NULL;
+
+	arv_gc_lock (genicam);
+
+	return genicam;
+}
+
+void
+arv_gc_node_unlock_genicam (ArvGc *genicam)
+{
+	if (genicam != NULL)
+		arv_gc_unlock (genicam);
 }
 
 static void
