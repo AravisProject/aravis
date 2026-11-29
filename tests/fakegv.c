@@ -277,10 +277,10 @@ main (int argc, char *argv[])
 	simulator = arv_gv_fake_camera_new ("127.0.0.1", "GVTest");
 	g_assert (ARV_IS_GV_FAKE_CAMERA (simulator));
 
+	arv_update_device_list ();
+
 	camera = arv_camera_new ("Aravis-GVTest", NULL);
 	g_assert (ARV_IS_CAMERA (camera));
-
-	arv_update_device_list ();
 
 	g_test_add_func ("/fakegv/discovery", discovery_test);
 	g_test_add_func ("/fakegv/device_registers", register_test);
