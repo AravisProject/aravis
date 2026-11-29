@@ -173,10 +173,14 @@ _handle_control_packet (ArvGvFakeCamera *gv_fake_camera, GSocket *socket,
 		case ARV_GVCP_COMMAND_WRITE_MEMORY_CMD:
 			arv_gvcp_packet_get_write_memory_cmd_infos (packet, &block_address, &block_size);
 			if (!write_access) {
-				arv_warning_device("[GvFakeCamera::handle_control_packet] Ignore Write memory command %d (%d) not controller",
-					block_address, block_size);
-				break;
-			}
+                                arv_trace_device ("[GvFakeCamera::handle_control_packet]"
+                                                  " Ignore Write memory command %d (%d) not controller",
+                                                  block_address, block_size);
+                                ack_packet = arv_gvcp_packet_new_write_memory_ack (block_address, packet_id, &ack_packet_size);
+                                ack_packet->header.packet_type = ARV_GVCP_PACKET_TYPE_ERROR;
+                                ack_packet->header.packet_flags = ARV_GVCP_ERROR_ACCESS_DENIED;
+                                break;
+                        }
 
 			arv_info_device ("[GvFakeCamera::handle_control_packet] Write memory command %d (%d)",
 					  block_address, block_size);
@@ -200,8 +204,12 @@ _handle_control_packet (ArvGvFakeCamera *gv_fake_camera, GSocket *socket,
 		case ARV_GVCP_COMMAND_WRITE_REGISTER_CMD:
 			arv_gvcp_packet_get_write_register_cmd_infos (packet, &register_address, &register_value);
 			if (!write_access) {
-				arv_warning_device("[GvFakeCamera::handle_control_packet] Ignore Write register command %d (%d) not controller",
-					register_address, register_value);
+				arv_trace_device ("[GvFakeCamera::handle_control_packet]"
+                                                   " Ignore Write register command %d (%d) not controller",
+                                                   register_address, register_value);
+				ack_packet = arv_gvcp_packet_new_write_register_ack (1, packet_id, &ack_packet_size);
+				ack_packet->header.packet_type = ARV_GVCP_PACKET_TYPE_ERROR;
+				ack_packet->header.packet_flags = ARV_GVCP_ERROR_ACCESS_DENIED;
 				break;
 			}
 
