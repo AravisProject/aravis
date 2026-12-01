@@ -149,6 +149,39 @@ receiving thread, which is an internal thread created by
 exceptions are <a href="method.Stream.push_buffer.html"><code>arv_stream_push_buffer()</code></a>,
 <a href="method.Stream.pop_buffer.html"><code>arv_stream_pop_buffer()</code></a>, <a href="method.Stream.try_pop_buffer.html"><code>arv_stream_try_pop_buffer()</code></a> and
 <a href="method.Stream.timeout_pop_buffer.html"><code>arv_stream_timeout_pop_buffer()</code></a>.</p>
+<h2 id="genicam-dom-tree">Genicam DOM tree<a class="md-anchor" href="#genicam-dom-tree" title="Permanent link"></a></h2>
+<p>The Genicam data are a <span class="caps">DOM</span> tree, which is write locked once the device is
+created, using <a href="method.DomDocument.set_write_lock.html"><code>arv_dom_document_set_write_lock()</code></a>. While the tree is
+write&nbsp;locked:</p>
+<ul>
+<li>
+<p>any modification of the tree is refused: node insertion or removal,
+  attribute or text change, or document loading
+  (<a href="method.DomNode.append_child.html"><code>arv_dom_node_append_child()</code></a>, <a href="method.DomNode.insert_before.html"><code>arv_dom_node_insert_before()</code></a>,
+  <a href="method.DomNode.remove_child.html"><code>arv_dom_node_remove_child()</code></a>, <a href="method.DomNode.replace_child.html"><code>arv_dom_node_replace_child()</code></a>,
+  <a href="method.DomElement.set_attribute.html"><code>arv_dom_element_set_attribute()</code></a>,
+  <a href="method.DomCharacterData.set_data.html"><code>arv_dom_character_data_set_data()</code></a>,
+  <a href="method.DomNode.set_node_value.html"><code>arv_dom_node_set_node_value()</code></a>,
+  <a href="method.DomDocument.append_from_memory.html"><code>arv_dom_document_append_from_memory()</code></a>,
+  <a href="method.Gc.set_default_node_data.html"><code>arv_gc_set_default_node_data()</code></a>&#8230;).</p>
+</li>
+<li>
+<p>the read accessors of the tree are thread safe, and the strings and lists
+  they return are valid until the write lock is released: node names,
+  attributes, text, child node lists, descriptions, tooltips, display names,
+  enumeration entries (<a href="method.GcEnumeration.get_entries.html"><code>arv_gc_enumeration_get_entries()</code></a>), category
+  features (<a href="method.GcCategory.get_features.html"><code>arv_gc_category_get_features()</code></a>) and selected features
+  (<a href="method.GcSelector.get_selected_features.html"><code>arv_gc_selector_get_selected_features()</code></a>). The data built lazily
+  by these accessors are built once, at the first&nbsp;call.</p>
+</li>
+</ul>
+<p>The write lock can be released, for example in order to modify the tree of a
+device, after which the tree goes back to a regular, not thread safe, <span class="caps">DOM</span>
+tree. Changing the write lock is not thread safe, and must be done while the
+tree is not used from another&nbsp;thread.</p>
+<p>The evaluation functions of the <a href="class.GcPropertyNode.html"><code>ArvGcPropertyNode</code></a> (value getters
+and setters) and the <a href="class.Evaluator.html"><code>ArvEvaluator</code></a> are not covered by the write
+lock, as they may access the device, and are not thread&nbsp;safe.</p>
     </div>
   </section>
 </section>
@@ -160,6 +193,8 @@ exceptions are <a href="method.Stream.push_buffer.html"><code>arv_stream_push_bu
     <p id="toc-title">Content</p>
     <ul class="toc-list">
       
+        
+        <li class="toc-list-item"><a href="#genicam-dom-tree"><span class="link-text">Genicam DOM tree</span></a></li>
         
       
     </ul>

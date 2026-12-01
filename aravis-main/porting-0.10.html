@@ -176,6 +176,12 @@ receiving&nbsp;thread.</p>
 <a href="method.FakeCamera.set_fill_pattern.html"><code>arv_fake_camera_set_fill_pattern()</code></a> take an additional GDestroyNotify
 parameter, that will be called when the callback closure data are not useful
 anymore, and can be&nbsp;destroyed.</p>
+<h4 id="genicam-dom-tree-write-lock">Genicam DOM tree write lock<a class="md-anchor" href="#genicam-dom-tree-write-lock" title="Permanent link"></a></h4>
+<p>The Genicam <span class="caps">DOM</span> tree of a device is write locked once the device is created:
+modifications of the tree are refused, unless the write lock is first released
+using <a href="method.DomDocument.set_write_lock.html"><code>arv_dom_document_set_write_lock()</code></a>. In exchange, the <span class="caps">DOM</span> read
+accessors, and the strings and lists they return, are thread safe (see
+<a href="thread-safety.html">Thread Safety</a>).</p>
     </div>
   </section>
 </section>
@@ -204,6 +210,8 @@ anymore, and can be&nbsp;destroyed.</p>
             <li class="toc-list-item"><a href="#arv_stream_get_n_owned_buffers"><span class="link-text">arv_stream_get_n_owned_buffers</span></a></li>
           
             <li class="toc-list-item"><a href="#arv_camera_create_stream-arv_device_create_stream-and-arv_fake_camera_set_fill_pattern"><span class="link-text">arv_camera_create_stream, arv_device_create_stream and arv_fake_camera_set_fill_pattern</span></a></li>
+          
+            <li class="toc-list-item"><a href="#genicam-dom-tree-write-lock"><span class="link-text">Genicam DOM tree write lock</span></a></li>
           
           </ul>
           

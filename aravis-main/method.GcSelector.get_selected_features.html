@@ -176,10 +176,14 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         Description
         <a class="anchor" href="#description"></a>
         
+        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvgcselector.c#L56">[src]</a>
+        
       </h4>
 
       <div class="docblock">
-        <p>No description available.</p>
+        <p>The list is owned&nbsp;by <code>gc_selector</code>. When the Genicam data are write locked, which is the case once the device is
+created, the list is built at the first call and stays valid until the write lock is released, which makes this
+function thread safe. Otherwise the list is rebuilt, and the previous one freed, at each&nbsp;call.</p>
       </div>
 
       <div class="docblock">

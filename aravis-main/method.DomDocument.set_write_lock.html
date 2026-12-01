@@ -201,7 +201,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         <p>Sets the write lock of the document. When the document is write locked, any modification of the tree is refused,
 and the read accessors of the tree become thread safe: the strings and lists they return are built once, at the
 first call, and stay valid until the write lock is&nbsp;released.</p>
-<p>Without the write lock, the document behaves as a regular, not thread safe, <span class="caps">DOM</span>&nbsp;tree.</p>
+<p>Without the write lock, the document behaves as a regular, not thread safe, <span class="caps">DOM</span> tree. The Genicam data of the
+devices are write locked at the end of the device&nbsp;creation.</p>
 <p>Changing the write lock is not thread safe, and must be done while the document is not used by another&nbsp;thread.</p>
       </div>
 

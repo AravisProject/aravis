@@ -247,7 +247,9 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         <div class="">
           <h6><a href="method.GcSelector.get_selected_features.html">arv_gc_selector_get_selected_features</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The list is owned&nbsp;by <code>gc_selector</code>. When the Genicam data are write locked, which is the case once the device is
+created, the list is built at the first call and stays valid until the write lock is released, which makes this
+function thread safe. Otherwise the list is rebuilt, and the previous one freed, at each&nbsp;call.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
@@ -348,7 +350,9 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         <div class="">
           <h6 id="vfunc-get_selected_features"><a href="vfunc.GcSelector.get_selected_features.html">Aravis.GcSelector.get_selected_features</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The list is owned&nbsp;by <code>gc_selector</code>. When the Genicam data are write locked, which is the case once the device is
+created, the list is built at the first call and stays valid until the write lock is released, which makes this
+function thread safe. Otherwise the list is rebuilt, and the previous one freed, at each&nbsp;call.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
