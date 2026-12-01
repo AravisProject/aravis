@@ -966,7 +966,7 @@ write_lock_thread (gpointer user_data)
 	/* Start together, in order to race on the first lazy builds */
 	g_atomic_int_inc (data->n_ready);
 	while (g_atomic_int_get (data->n_ready) < WRITE_LOCK_N_THREADS)
-		;
+		g_thread_yield ();
 
 	_collect (ARV_DOM_NODE (data->genicam), data->results);
 
