@@ -310,6 +310,32 @@ fake_device_error_test (void)
 }
 
 static void
+fake_device_read_out_of_range_test (void)
+{
+	ArvDevice *device;
+	GError *error = NULL;
+	guint32 value = 0xdeadbeef;
+	gboolean success;
+
+	device = arv_fake_device_new ("TEST0", &error);
+	g_assert (ARV_IS_FAKE_DEVICE (device));
+	g_assert (error == NULL);
+
+	/* Past the end of both the register memory and the genicam data */
+	success = arv_device_read_memory (device, 0x20000000, sizeof (value), &value, &error);
+	g_assert_false (success);
+	g_assert (error != NULL);
+	g_assert_cmpint (value, ==, 0);
+
+	g_clear_error (&error);
+
+	success = arv_device_read_register (device, 0xfffffffc, &value, NULL);
+	g_assert_false (success);
+
+	g_object_unref (device);
+}
+
+static void
 fill_pattern_cb (ArvBuffer *buffer, void *fill_pattern_data, guint32 exposure_time_us, guint32 gain, ArvPixelFormat pixel_format)
 {
 	gint *counter = fill_pattern_data;
@@ -759,6 +785,7 @@ main (int argc, char *argv[])
 	g_test_add_func ("/fake/registers", registers_test);
 	g_test_add_func ("/fake/fake-device", fake_device_test);
 	g_test_add_func ("/fake/fake-device-error", fake_device_error_test);
+	g_test_add_func ("/fake/fake-device-read-out-of-range", fake_device_read_out_of_range_test);
 	g_test_add_func ("/fake/fake-stream", fake_stream_test);
 	g_test_add_func ("/fake/camera-api", camera_api_test);
 	g_test_add_func ("/fake/camera-device", camera_device_test);
