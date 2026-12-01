@@ -90,6 +90,32 @@ write_lock_test (void)
 	g_object_unref (device);
 }
 
+static void
+trailing_nul_test (void)
+{
+	/* Some cameras pad their Genicam data with NUL bytes, and announce a size
+	 * that includes them */
+	static const char xml[] =
+		"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+		"<RegisterDescription>\n"
+		"<Category Name=\"Root\"/>\n"
+		"</RegisterDescription>\n"
+		"\0\0";
+	ArvDomDocument *document;
+	ArvGc *genicam;
+	GError *error = NULL;
+
+	document = arv_dom_document_new_from_memory (xml, sizeof (xml) - 1, &error);
+	g_assert_no_error (error);
+	g_assert_true (ARV_IS_DOM_DOCUMENT (document));
+	g_object_unref (document);
+
+	genicam = arv_gc_new (NULL, xml, sizeof (xml) - 1);
+	g_assert_true (ARV_IS_GC (genicam));
+	g_assert_true (ARV_IS_GC_NODE (arv_gc_get_node (genicam, "Root")));
+	g_object_unref (genicam);
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -101,6 +127,7 @@ main (int argc, char *argv[])
 
 	g_test_add_func ("/dom/child-list", child_list_test);
 	g_test_add_func ("/dom/write-lock", write_lock_test);
+	g_test_add_func ("/dom/trailing-nul", trailing_nul_test);
 
 	result = g_test_run();
 
