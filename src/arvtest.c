@@ -977,6 +977,229 @@ arv_test_software_trigger (ArvTest *test, const char *test_name, ArvTestCamera *
         g_clear_error (&error);
 }
 
+#if ARAVIS_HAS_EVENT
+
+typedef struct {
+        ArvCamera *camera;
+        GHashTable *event_names;        /* event id -> event name */
+        GHashTable *event_counts;       /* event name -> count */
+        GMutex mutex;
+        guint n_unknown_events;
+        guint n_data_checks;
+        guint n_data_errors;
+        char *data_error;               /* First data check failure */
+} _EventCallbackData;
+
+/* Compares an event data feature, read from the event callback, to its expected value */
+static void
+_check_event_data (_EventCallbackData *data, const char *feature, guint64 expected)
+{
+        GError *error = NULL;
+        gint64 value;
+
+        if (!arv_camera_is_feature_available (data->camera, feature, NULL))
+                return;
+
+        value = arv_camera_get_integer (data->camera, feature, &error);
+        data->n_data_checks++;
+
+        if (error != NULL || (guint64) value != expected) {
+                data->n_data_errors++;
+                if (data->data_error == NULL)
+                        data->data_error = error != NULL ?
+                                g_strdup (error->message) :
+                                g_strdup_printf ("%s = 0x%" G_GINT64_MODIFIER "x, expected 0x%"
+                                                 G_GINT64_MODIFIER "x",
+                                                 feature, (guint64) value, expected);
+        }
+        g_clear_error (&error);
+}
+
+static void
+_event_callback (void *user_data, ArvEvent *event)
+{
+        _EventCallbackData *data = user_data;
+        const char *event_name;
+        char *feature;
+
+        event_name = g_hash_table_lookup (data->event_names, GUINT_TO_POINTER (arv_event_get_id (event)));
+
+        g_mutex_lock (&data->mutex);
+
+        if (event_name == NULL) {
+                data->n_unknown_events++;
+                g_mutex_unlock (&data->mutex);
+                return;
+        }
+
+        g_hash_table_replace (data->event_counts, (gpointer) event_name,
+                              GUINT_TO_POINTER (GPOINTER_TO_UINT (g_hash_table_lookup (data->event_counts,
+                                                                                       event_name)) + 1));
+
+        /* Event data features are read from the event thread, under the Genicam lock */
+        feature = g_strdup_printf ("Event%s", event_name);
+        _check_event_data (data, feature, arv_event_get_id (event));
+        g_free (feature);
+
+        /* Some transports, like GenTL, don't give the event timestamp */
+        if (arv_event_get_timestamp (event) != 0) {
+                feature = g_strdup_printf ("Event%sTimestamp", event_name);
+                _check_event_data (data, feature, arv_event_get_timestamp (event));
+                g_free (feature);
+        }
+
+        g_mutex_unlock (&data->mutex);
+}
+
+static void
+arv_test_events (ArvTest *test, const char *test_name, ArvTestCamera *test_camera)
+{
+        _EventCallbackData data = {0};
+        GError *error = NULL;
+        ArvDevice *device;
+        ArvStream *stream = NULL;
+        GString *message;
+        char *event_list;
+        char **events;
+        gboolean events_support;
+        gboolean success = TRUE;
+        size_t payload_size = 0;
+        guint n_expected_buffers = 5;
+        guint n_buffers = 0;
+        guint i;
+
+        g_return_if_fail (ARV_IS_TEST (test));
+
+        events_support = arv_test_camera_get_key_file_boolean (test_camera, test, "EventsSupport", TRUE);
+
+        if (!arv_camera_are_events_available (test_camera->camera, &error)) {
+                arv_test_camera_add_result (test_camera, test_name, "NoSupport",
+                                            error == NULL && !events_support ?
+                                            ARV_TEST_STATUS_SUCCESS : ARV_TEST_STATUS_FAILURE,
+                                            error != NULL ? error->message : NULL);
+                g_clear_error (&error);
+                return;
+        }
+
+        event_list = arv_test_camera_get_key_file_string (test_camera, test, "EventList", "ExposureEnd");
+        events = g_strsplit_set (event_list, " ,", -1);
+
+        arv_camera_set_events (test_camera->camera, event_list, &error);
+        arv_test_camera_add_result (test_camera, test_name, "Enable",
+                                    error == NULL ? ARV_TEST_STATUS_SUCCESS : ARV_TEST_STATUS_FAILURE,
+                                    error != NULL ? error->message : NULL);
+        if (error != NULL) {
+                g_clear_error (&error);
+                g_strfreev (events);
+                g_free (event_list);
+                return;
+        }
+
+        data.camera = test_camera->camera;
+        data.event_names = g_hash_table_new (g_direct_hash, g_direct_equal);
+        data.event_counts = g_hash_table_new (g_str_hash, g_str_equal);
+        g_mutex_init (&data.mutex);
+
+        for (i = 0; events[i] != NULL; i++) {
+                guint event_id;
+
+                if (events[i][0] == '\0')
+                        continue;
+
+                event_id = arv_camera_get_event_id (test_camera->camera, events[i], NULL);
+                if (event_id != 0)
+                        g_hash_table_replace (data.event_names, GUINT_TO_POINTER (event_id), events[i]);
+        }
+
+        device = arv_camera_get_device (test_camera->camera);
+        arv_device_set_event_callback (device, _event_callback, &data, NULL);
+
+        arv_camera_set_acquisition_mode (test_camera->camera, ARV_ACQUISITION_MODE_CONTINUOUS, &error);
+        if (error == NULL)
+                stream = arv_camera_create_stream (test_camera->camera, NULL, NULL, NULL, &error);
+        if (error == NULL)
+                payload_size = arv_camera_get_payload (test_camera->camera, &error);
+        if (error == NULL) {
+                for (i = 0; i < 2; i++)
+                        arv_stream_push_buffer (stream, arv_buffer_new (payload_size, NULL));
+                arv_camera_start_acquisition (test_camera->camera, &error);
+        }
+
+        for (i = 0; i < n_expected_buffers && error == NULL; i++) {
+                ArvBuffer *buffer;
+
+                buffer = arv_stream_timeout_pop_buffer (stream, 1000000);
+                if (buffer == NULL)
+                        break;
+                if (arv_buffer_get_status (buffer) == ARV_BUFFER_STATUS_SUCCESS)
+                        n_buffers++;
+                arv_stream_push_buffer (stream, buffer);
+        }
+
+        /* Give some time to the last events */
+        if (error == NULL)
+                g_usleep (200000);
+
+        if (error == NULL)
+                arv_camera_stop_acquisition (test_camera->camera, &error);
+        else
+                arv_camera_stop_acquisition (test_camera->camera, NULL);
+
+        /* Waits for a running event delivery */
+        arv_device_set_event_callback (device, NULL, NULL, NULL);
+        arv_camera_set_events (test_camera->camera, NULL, NULL);
+        g_clear_object (&stream);
+
+        message = g_string_new (NULL);
+        g_string_append_printf (message, "%u/%u buffers", n_buffers, n_expected_buffers);
+        for (i = 0; events[i] != NULL; i++) {
+                guint count;
+
+                if (events[i][0] == '\0')
+                        continue;
+
+                count = GPOINTER_TO_UINT (g_hash_table_lookup (data.event_counts, events[i]));
+                g_string_append_printf (message, ", %s: %u", events[i], count);
+                if (count == 0)
+                        success = FALSE;
+        }
+        if (data.n_unknown_events > 0)
+                g_string_append_printf (message, ", %u unknown", data.n_unknown_events);
+        if (error != NULL)
+                g_string_append_printf (message, " %s", error->message);
+
+        arv_test_camera_add_result (test_camera, test_name, "EventCheck",
+                                    success && n_buffers == n_expected_buffers && error == NULL ?
+                                    ARV_TEST_STATUS_SUCCESS : ARV_TEST_STATUS_FAILURE,
+                                    message->str);
+        g_string_free (message, TRUE);
+
+        if (data.n_data_checks > 0) {
+                char *comment;
+
+                comment = g_strdup_printf ("%u/%u%s%s", data.n_data_checks - data.n_data_errors, data.n_data_checks,
+                                           data.data_error != NULL ? " " : "",
+                                           data.data_error != NULL ? data.data_error : "");
+                arv_test_camera_add_result (test_camera, test_name, "DataCheck",
+                                            data.n_data_errors == 0 ?
+                                            ARV_TEST_STATUS_SUCCESS : ARV_TEST_STATUS_FAILURE,
+                                            comment);
+                g_free (comment);
+        } else {
+                arv_test_camera_add_result (test_camera, test_name, "DataCheck", ARV_TEST_STATUS_IGNORED, NULL);
+        }
+
+        g_free (data.data_error);
+        g_mutex_clear (&data.mutex);
+        g_hash_table_unref (data.event_counts);
+        g_hash_table_unref (data.event_names);
+        g_strfreev (events);
+        g_free (event_list);
+        g_clear_error (&error);
+}
+
+#endif
+
 static void
 arv_test_gige_vision (ArvTest *test, const char *test_name, ArvTestCamera *test_camera)
 {
@@ -1053,6 +1276,9 @@ const struct {
         {"MultipleAcquisitionB",        arv_test_multiple_acquisition_b,FALSE},
         {"Multipart",                   arv_test_multipart,             FALSE},
         {"Chunks",                      arv_test_chunks,                FALSE},
+#if ARAVIS_HAS_EVENT
+        {"Events",                      arv_test_events,                FALSE},
+#endif
         {"GigEVision",                  arv_test_gige_vision,           FALSE},
         {"USB3Vision",                  arv_test_usb3_vision,           FALSE}
 };
