@@ -571,7 +571,8 @@ If&nbsp;the <code>new_child</code> is already in the tree, it is first&nbsp;remo
             </div>
             
             <h6><a href="method.DomNode.get_child_nodes.html">arv_dom_node_get_child_nodes</a></h6><div class="docblock">
-              No description available.
+              <p>The returned list is a live view of the children&nbsp;of <code>self</code>, owned&nbsp;by <code>self</code>. It is created once, at the first call.
+This function is thread safe, but iterating over the list is not while the tree is modified from another&nbsp;thread.</p>
             </div>
             <div class="docblock">
               <p></p>

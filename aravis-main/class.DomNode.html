@@ -206,6 +206,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="vfunc.DomNode.set_node_value.html">set_node_value</a>
   
+    <a class="method" href="vfunc.DomNode.write_lock_released.html">write_lock_released</a>
+  
   </div>
 </div>
 
@@ -335,7 +337,8 @@ If&nbsp;the <code>new_child</code> is already in the tree, it is first&nbsp;remo
         <div class="">
           <h6><a href="method.DomNode.get_child_nodes.html">arv_dom_node_get_child_nodes</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned list is a live view of the children&nbsp;of <code>self</code>, owned&nbsp;by <code>self</code>. It is created once, at the first call.
+This function is thread safe, but iterating over the list is not while the tree is modified from another&nbsp;thread.</p>
           </div>
           <div class="docblock">
             <p></p>
@@ -578,6 +581,9 @@ its value set through g_object_set_property(), g_object_set(), et&nbsp;al.</p>
     ArvDomNode* self,
     ArvDomNode* child
   );
+  void (* write_lock_released) (
+    ArvDomNode* self
+  );
   gpointer padding;
   
 }</code></pre>
@@ -643,6 +649,11 @@ its value set through g_object_set_property(), g_object_set(), et&nbsp;al.</p>
           <dt><code>child_changed: gboolean (* child_changed) (
     ArvDomNode* self,
     ArvDomNode* child
+  )</code></dt>
+          <dd><p>No description available.</p></dd>
+        
+          <dt><code>write_lock_released: void (* write_lock_released) (
+    ArvDomNode* self
   )</code></dt>
           <dd><p>No description available.</p></dd>
         
@@ -746,6 +757,16 @@ its value set through g_object_set_property(), g_object_set(), et&nbsp;al.</p>
       
       <div class="">
         <h6 id="vfunc-set_node_value"><a href="vfunc.DomNode.set_node_value.html">Aravis.DomNodeClass.set_node_value</a></h6>
+        <div class="docblock">
+          No description available.
+        </div>
+        <div class="docblock">
+          <p></p>
+        </div>
+      </div>
+      
+      <div class="">
+        <h6 id="vfunc-write_lock_released"><a href="vfunc.DomNode.write_lock_released.html">Aravis.DomNodeClass.write_lock_released</a></h6>
         <div class="docblock">
           No description available.
         </div>

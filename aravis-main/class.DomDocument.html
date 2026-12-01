@@ -160,9 +160,13 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="method.DomDocument.get_url.html">get_url</a>
   
+    <a class="method" href="method.DomDocument.get_write_lock.html">get_write_lock</a>
+  
     <a class="method" href="method.DomDocument.set_path.html">set_path</a>
   
     <a class="method" href="method.DomDocument.set_url.html">set_url</a>
+  
+    <a class="method" href="method.DomDocument.set_write_lock.html">set_write_lock</a>
   
   </div>
 </div>
@@ -170,6 +174,15 @@ SPDX-License-Identifier: LGPL-2.1-or-later
 
 
   
+<div class="section">
+  <h5>Properties</h5>
+  <div class="links">
+  
+    <a class="property" href="property.DomDocument.write-lock.html">write-lock</a>
+  
+  </div>
+</div>
+
 
 
   
@@ -395,6 +408,16 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         </div>
       
         <div class="">
+          <h6><a href="method.DomDocument.get_write_lock.html">arv_dom_document_get_write_lock</a></h6>
+          <div class="docblock">
+            No description available.
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.DomDocument.set_path.html">arv_dom_document_set_path</a></h6>
           <div class="docblock">
             No description available.
@@ -411,6 +434,18 @@ SPDX-License-Identifier: LGPL-2.1-or-later
           </div>
           <div class="docblock">
             <p></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.DomDocument.set_write_lock.html">arv_dom_document_set_write_lock</a></h6>
+          <div class="docblock">
+            <p>Sets the write lock of the document. When the document is write locked, any modification of the tree is refused,
+and the read accessors of the tree become thread safe: the strings and lists they return are built once, at the
+first call, and stay valid until the write lock is&nbsp;released.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
           </div>
         </div>
       
@@ -437,7 +472,8 @@ If&nbsp;the <code>new_child</code> is already in the tree, it is first&nbsp;remo
             </div>
             
             <h6><a href="method.DomNode.get_child_nodes.html">arv_dom_node_get_child_nodes</a></h6><div class="docblock">
-              No description available.
+              <p>The returned list is a live view of the children&nbsp;of <code>self</code>, owned&nbsp;by <code>self</code>. It is created once, at the first call.
+This function is thread safe, but iterating over the list is not while the tree is modified from another&nbsp;thread.</p>
             </div>
             <div class="docblock">
               <p></p>
@@ -566,6 +602,38 @@ If&nbsp;the <code>new_child</code> is already in the tree, it is first&nbsp;remo
     </div>
     
 
+    
+    <div class="toggle-wrapper properties">
+      <h4 id="properties">
+        Properties
+        <a href="#properties" class="anchor"></a>
+      </h4>
+
+      
+      <div class="docblock">
+      
+        <div class="">
+          <h6><a href="property.DomDocument.write-lock.html">Aravis.DomDocument:write-lock</a></h6>
+          <div class="docblock">
+            <p>Whether the document is write locked,&nbsp;see <code>arv_dom_document_set_write_lock()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This property will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+      </div>
+      
+
+      
+        
+      
+        
+      
+
+      
+
+    </div>
     
 
     
@@ -735,6 +803,8 @@ its value set through g_object_set_property(), g_object_set(), et&nbsp;al.</p>
 
 
       
+<li class="toc-list-item"><a href="#properties"><span class="link-text">Properties</span></a></li>
+
 
       
 

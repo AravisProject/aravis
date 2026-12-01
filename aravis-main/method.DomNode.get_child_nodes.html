@@ -187,7 +187,7 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         Declaration
         <a class="anchor" href="#declaration"></a>
         
-        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvdomnode.h#L85">[src]</a>
+        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvdomnode.h#L89">[src]</a>
         
       </h4>
 
@@ -206,10 +206,13 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         Description
         <a class="anchor" href="#description"></a>
         
+        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvdomnode.c#L139">[src]</a>
+        
       </h4>
 
       <div class="docblock">
-        <p>No description available.</p>
+        <p>The returned list is a live view of the children&nbsp;of <code>self</code>, owned&nbsp;by <code>self</code>. It is created once, at the first call.
+This function is thread safe, but iterating over the list is not while the tree is modified from another&nbsp;thread.</p>
       </div>
 
       <div class="docblock">
