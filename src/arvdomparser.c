@@ -222,6 +222,21 @@ typedef enum {
 	ARV_DOM_DOCUMENT_ERROR_INVALID_XML
 } ArvDomDocumentError;
 
+static int
+_get_xml_size (const void *buffer, int size)
+{
+	if (size < 0)
+		return strlen (buffer);
+
+	/* Some devices pad their Genicam data with NUL bytes, and include them in the size
+	 * they announce. Recent libxml2 versions reject them as extra content at the end of
+	 * the document. */
+	while (size > 0 && ((const char *) buffer)[size - 1] == '\0')
+		size--;
+
+	return size;
+}
+
 #if LIBXML_VERSION >= 21100
 static ArvDomDocument *
 _parse_memory (ArvDomDocument *document, ArvDomNode *node,
@@ -236,8 +251,7 @@ _parse_memory (ArvDomDocument *document, ArvDomNode *node,
 	else
 		state.current_node = ARV_DOM_NODE (document);
 
-	if (size < 0)
-		size = strlen (buffer);
+	size = _get_xml_size (buffer, size);
 
         xml_parser_ctxt = xmlNewSAXParserCtxt (&sax_handler, &state);
         if (xml_parser_ctxt == NULL) {
@@ -280,8 +294,7 @@ _parse_memory (ArvDomDocument *document, ArvDomNode *node,
 	else
 		state.current_node = ARV_DOM_NODE (document);
 
-	if (size < 0)
-		size = strlen (buffer);
+	size = _get_xml_size (buffer, size);
 
 	if (xmlSAXUserParseMemory (&sax_handler, &state, buffer, size) < 0) {
 		if (state.document !=  NULL)
