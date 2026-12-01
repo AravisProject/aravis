@@ -419,7 +419,8 @@ arv_gc_feature_node_get_imposed_access_mode (ArvGcFeatureNode *gc_feature_node)
  * @gc_feature_node: a #ArvGcFeatureNode
  *
  * Gets feature node allowed access mode. This is a combination of Genicam ImposedAccessMode and
- * AccessMode properties of underlying features and registers.
+ * AccessMode properties of underlying features and registers. A read/write feature is reported as
+ * read only while its pIsLocked property evaluates to a non-zero value.
  *
  * Returns: Access mode as #ArvGcAccessMode
  *
@@ -444,6 +445,12 @@ arv_gc_feature_node_get_actual_access_mode (ArvGcFeatureNode *gc_feature_node)
 	} else if (access_mode == ARV_GC_ACCESS_MODE_WO && imposed_access_mode == ARV_GC_ACCESS_MODE_RW) {
 		imposed_access_mode = ARV_GC_ACCESS_MODE_WO;
 	}
+
+	/* pIsLocked makes a writable feature read only */
+	if (imposed_access_mode == ARV_GC_ACCESS_MODE_RW &&
+	    arv_gc_feature_node_is_locked (gc_feature_node, NULL))
+		imposed_access_mode = ARV_GC_ACCESS_MODE_RO;
+
 	return imposed_access_mode;
 }
 
