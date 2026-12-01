@@ -105,7 +105,7 @@ arv_fake_camera_read_memory (ArvFakeCamera *camera, guint32 address, guint32 siz
 	g_return_val_if_fail (size > 0, FALSE);
 
 	if (address < ARV_FAKE_CAMERA_MEMORY_SIZE) {
-		read_size = MIN (address  + size, ARV_FAKE_CAMERA_MEMORY_SIZE) - address;
+		read_size = MIN (size, ARV_FAKE_CAMERA_MEMORY_SIZE - address);
 
 		memcpy (buffer, ((char *) camera->priv->memory) + address, read_size);
 
@@ -118,7 +118,12 @@ arv_fake_camera_read_memory (ArvFakeCamera *camera, guint32 address, guint32 siz
 	}
 
 	address -= ARV_FAKE_CAMERA_MEMORY_SIZE;
-	read_size = MIN (address + size, camera->priv->genicam_xml_size) - address;
+	if (address >= camera->priv->genicam_xml_size) {
+		memset (buffer, 0, size);
+		return FALSE;
+	}
+
+	read_size = MIN (size, camera->priv->genicam_xml_size - address);
 
 	memcpy (buffer, ((char *) camera->priv->genicam_xml) + address, read_size);
 	if (read_size < size)
