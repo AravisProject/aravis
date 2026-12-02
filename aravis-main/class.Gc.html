@@ -167,6 +167,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="method.Gc.get_register_cache_policy.html">get_register_cache_policy</a>
   
+    <a class="method" href="method.Gc.lock.html">lock</a>
+  
     <a class="method" href="method.Gc.register_feature_node.html">register_feature_node</a>
   
     <a class="method" href="method.Gc.set_access_check_policy.html">set_access_check_policy</a>
@@ -178,6 +180,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
     <a class="method" href="method.Gc.set_range_check_policy.html">set_range_check_policy</a>
   
     <a class="method" href="method.Gc.set_register_cache_policy.html">set_register_cache_policy</a>
+  
+    <a class="method" href="method.Gc.unlock.html">unlock</a>
   
   </div>
 </div>
@@ -406,6 +410,18 @@ standard format. See&nbsp;http://www.genicam.org.</p>
         </div>
       
         <div class="">
+          <h6><a href="method.Gc.lock.html">arv_gc_lock</a></h6>
+          <div class="docblock">
+            <p>Locks the access to the Genicam data. All the feature accesses already take this lock, which makes them safe to
+use from different threads. This function allows to make a sequence of feature accesses atomic, for example a
+selector change followed by the read of a selected feature, when the device is also used from another&nbsp;thread.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.Gc.register_feature_node.html">arv_gc_register_feature_node</a></h6>
           <div class="docblock">
             No description available.
@@ -428,7 +444,7 @@ standard format. See&nbsp;http://www.genicam.org.</p>
         <div class="">
           <h6><a href="method.Gc.set_buffer.html">arv_gc_set_buffer</a></h6>
           <div class="docblock">
-            No description available.
+            <p>Binds a buffer to the Genicam data, for the access to its chunk data. The bound buffer is shared by all the users&nbsp;of <code>genicam</code>: when it is used from several threads, the binding and the following chunk accesses must be protected&nbsp;using <code>arv_gc_lock()</code>.</p>
           </div>
           <div class="docblock">
             <p></p>
@@ -462,6 +478,16 @@ standard format. See&nbsp;http://www.genicam.org.</p>
           </div>
           <div class="docblock">
             <p></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Gc.unlock.html">arv_gc_unlock</a></h6>
+          <div class="docblock">
+            <p>Unlocks the access to the Genicam data,&nbsp;see <code>arv_gc_lock()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
           </div>
         </div>
       

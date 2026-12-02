@@ -138,6 +138,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="method.Gc.get_register_cache_policy.html">get_register_cache_policy</a>
   
+    <a class="method" href="method.Gc.lock.html">lock</a>
+  
     <a class="method" href="method.Gc.register_feature_node.html">register_feature_node</a>
   
     <a class="method" href="method.Gc.set_access_check_policy.html">set_access_check_policy</a>
@@ -149,6 +151,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
     <a class="method" href="method.Gc.set_range_check_policy.html">set_range_check_policy</a>
   
     <a class="method" href="method.Gc.set_register_cache_policy.html">set_register_cache_policy</a>
+  
+    <a class="method" href="method.Gc.unlock.html">unlock</a>
   
   </div>
 </div>
@@ -197,10 +201,13 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         Description
         <a class="anchor" href="#description"></a>
         
+        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvgc.c#L427">[src]</a>
+        
       </h4>
 
       <div class="docblock">
-        <p>No description available.</p>
+        <p>Binds a buffer to the Genicam data, for the access to its chunk data. The bound buffer is shared by all the users&nbsp;of <code>genicam</code>: when it is used from several threads, the binding and the following chunk accesses must be protected
+using <a href="method.Gc.lock.html"><code>arv_gc_lock()</code></a>.</p>
       </div>
 
       <div class="docblock">
@@ -231,7 +238,7 @@ SPDX-License-Identifier: LGPL-2.1-or-later
           <dt class="arg-name"><code>buffer</code></dt>
           <dd class="arg-description">
             <p><em>Type:</em>&nbsp;<a href="class.Buffer.html"><code>ArvBuffer</code></a></p>
-            <p>No description available.</p>
+            <p>A <code>ArvBuffer</code>.</p>
             <table>
             
             

@@ -308,8 +308,15 @@ SPDX-License-Identifier: LGPL-2.1-or-later
       
         
         <div class="toggle-wrapper default-hide ancestor-methods">
-          <h5 style="display:block;">Methods inherited from <a href="class.GcFeatureNode.html">ArvGcFeatureNode</a> (13)</h5><div class="docblock">
+          <h5 style="display:block;">Methods inherited from <a href="class.GcFeatureNode.html">ArvGcFeatureNode</a> (14)</h5><div class="docblock">
           
+            <h6><a href="method.GcFeatureNode.dup_value_as_string.html">arv_gc_feature_node_dup_value_as_string</a></h6><div class="docblock">
+              <p>Thread safe version&nbsp;of <code>arv_gc_feature_node_get_value_as_string()</code>.</p>
+            </div>
+            <div class="docblock">
+              <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+            </div>
+            
             <h6><a href="method.GcFeatureNode.get_actual_access_mode.html">arv_gc_feature_node_get_actual_access_mode</a></h6><div class="docblock">
               <p>Gets feature node allowed access mode. This is a combination of Genicam ImposedAccessMode and
 AccessMode properties of underlying features and registers. A read/write feature is reported as
@@ -643,8 +650,15 @@ If&nbsp;the <code>new_child</code> is already in the tree, it is first&nbsp;remo
       
         
         <div class="toggle-wrapper default-hide ancestor-methods">
-          <h5 style="display:block;">Methods inherited from <a href="iface.GcString.html">ArvGcString</a> (3)</h5><div class="docblock">
+          <h5 style="display:block;">Methods inherited from <a href="iface.GcString.html">ArvGcString</a> (4)</h5><div class="docblock">
           
+            <h6><a href="method.GcString.dup_value.html">arv_gc_string_dup_value</a></h6><div class="docblock">
+              <p>Thread safe version&nbsp;of <code>arv_gc_string_get_value()</code>.</p>
+            </div>
+            <div class="docblock">
+              <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+            </div>
+            
             <h6><a href="method.GcString.get_max_length.html">arv_gc_string_get_max_length</a></h6><div class="docblock">
               No description available.
             </div>
@@ -653,7 +667,9 @@ If&nbsp;the <code>new_child</code> is already in the tree, it is first&nbsp;remo
             </div>
             
             <h6><a href="method.GcString.get_value.html">arv_gc_string_get_value</a></h6><div class="docblock">
-              <p><warning><para>Please note the string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be still valid after a new call to this function.</para></warning>.</p>
+              <p>The string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be valid
+anymore after a new call to this function. This function is not thread safe: the string may be changed by a
+feature access from another thread.&nbsp;Use <code>arv_gc_string_dup_value()</code> instead.</p>
             </div>
             <div class="docblock">
               <p></p>

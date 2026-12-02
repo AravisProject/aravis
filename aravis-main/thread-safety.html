@@ -136,19 +136,99 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   <section>
     <div class="docblock">
     <h1 id="thread-safety">Thread Safety<a class="md-anchor" href="#thread-safety" title="Permanent link"></a></h1>
-<p>Aravis is not thread safe, which means one can not use the same object
-simultaneously from different threads, without using mutexes. But it is
-perfectly fine to use different aravis objects in different threads, with the
-exception of the <a href="class.Interface.html"><code>ArvInterface</code></a>&nbsp;instances.</p>
-<p>A possible trap is that glib signal callbacks are called from the thread that
-emitted the corresponding signal. For example, the
-<a href="signal.Stream.new-buffer.html"><code>ArvStream::new-buffer</code></a> callback is emitted from the stream packet
-receiving thread, which is an internal thread created by
-<a href="class.GvStream.html"><code>ArvGvStream</code></a>. It is not safe to use <a href="class.Device.html"><code>ArvDevice</code></a> and some
-<a href="class.Stream.html"><code>ArvStream</code></a> functions from this callback without using mutexes. The
-exceptions are <a href="method.Stream.push_buffer.html"><code>arv_stream_push_buffer()</code></a>,
-<a href="method.Stream.pop_buffer.html"><code>arv_stream_pop_buffer()</code></a>, <a href="method.Stream.try_pop_buffer.html"><code>arv_stream_try_pop_buffer()</code></a> and
-<a href="method.Stream.timeout_pop_buffer.html"><code>arv_stream_timeout_pop_buffer()</code></a>.</p>
+<p>Aravis objects are generally not thread safe, which means one can not use the
+same object simultaneously from different threads without using mutexes. But
+it is perfectly fine to use different aravis objects in different threads,
+with the exception of the <a href="class.Interface.html"><code>ArvInterface</code></a>&nbsp;instances.</p>
+<h2 id="feature-access">Feature access<a class="md-anchor" href="#feature-access" title="Permanent link"></a></h2>
+<p>The feature accesses of <a href="class.Camera.html"><code>ArvCamera</code></a>, <a href="class.Device.html"><code>ArvDevice</code></a>,
+<a href="class.ChunkParser.html"><code>ArvChunkParser</code></a>, and of the Genicam nodes
+(<a href="iface.GcInteger.html"><code>ArvGcInteger</code></a>, <a href="iface.GcFloat.html"><code>ArvGcFloat</code></a>, <a href="iface.GcString.html"><code>ArvGcString</code></a>,
+<a href="class.GcEnumeration.html"><code>ArvGcEnumeration</code></a>, <a href="class.GcBoolean.html"><code>ArvGcBoolean</code></a>,
+<a href="class.GcCommand.html"><code>ArvGcCommand</code></a>, <a href="iface.GcRegister.html"><code>ArvGcRegister</code></a>, and the
+<a href="class.GcFeatureNode.html"><code>ArvGcFeatureNode</code></a> availability and value functions) are protected
+by a recursive lock owned by the Genicam data. A single feature access is
+then safe from any&nbsp;thread.</p>
+<p>A sequence of feature accesses is not atomic though. When the device is used
+from several threads, a selector change followed by the access to a selected
+feature must be protected using <a href="method.Camera.lock_genicam.html"><code>arv_camera_lock_genicam()</code></a> and
+<a href="method.Camera.unlock_genicam.html"><code>arv_camera_unlock_genicam()</code></a>, or
+<a href="method.Device.lock_genicam.html"><code>arv_device_lock_genicam()</code></a> and
+<a href="method.Device.unlock_genicam.html"><code>arv_device_unlock_genicam()</code></a>:</p>
+<div class="codehilite"><pre><span></span><code><span class="n">arv_camera_lock_genicam</span><span class="w"> </span><span class="p">(</span><span class="n">camera</span><span class="p">);</span>
+<span class="n">arv_camera_set_string</span><span class="w"> </span><span class="p">(</span><span class="n">camera</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;TriggerSelector&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;FrameStart&quot;</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="n">arv_camera_set_string</span><span class="w"> </span><span class="p">(</span><span class="n">camera</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;TriggerMode&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;On&quot;</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">);</span>
+<span class="n">arv_camera_unlock_genicam</span><span class="w"> </span><span class="p">(</span><span class="n">camera</span><span class="p">);</span>
+</code></pre></div>
+
+<p>The same applies to the selection functions, like
+<a href="method.Camera.select_gain.html"><code>arv_camera_select_gain()</code></a> or
+<a href="method.Camera.gv_select_stream_channel.html"><code>arv_camera_gv_select_stream_channel()</code></a>. The <a href="class.Camera.html"><code>ArvCamera</code></a>
+convenience functions using a selector internally, like
+<a href="method.Camera.set_trigger.html"><code>arv_camera_set_trigger()</code></a> or <a href="method.Camera.set_chunks.html"><code>arv_camera_set_chunks()</code></a>, or
+accessing a set of related features, like <a href="method.Camera.get_region.html"><code>arv_camera_get_region()</code></a>,
+already take the&nbsp;lock.</p>
+<p>The lock is held during the device accesses, which means a feature access may
+have to wait for the completion of a slow device access made from another
+thread. It must not be held while waiting for an internal aravis thread, for
+example during the destruction of a device or a&nbsp;stream.</p>
+<h2 id="strings">Strings<a class="md-anchor" href="#strings" title="Permanent link"></a></h2>
+<p>Some functions return a string owned by the Genicam data, which may be
+changed, or even freed, by a feature access from another thread. They are not
+thread safe, and have&nbsp;a <code>dup</code> counterpart returning a&nbsp;copy:</p>
+<table>
+<thead>
+<tr>
+<th>Not thread safe</th>
+<th>Thread safe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="method.Camera.get_string.html"><code>arv_camera_get_string()</code></a></td>
+<td><a href="method.Camera.dup_string.html"><code>arv_camera_dup_string()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.Camera.get_vendor_name.html"><code>arv_camera_get_vendor_name()</code></a></td>
+<td><a href="method.Camera.dup_vendor_name.html"><code>arv_camera_dup_vendor_name()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.Camera.get_model_name.html"><code>arv_camera_get_model_name()</code></a></td>
+<td><a href="method.Camera.dup_model_name.html"><code>arv_camera_dup_model_name()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.Camera.get_device_serial_number.html"><code>arv_camera_get_device_serial_number()</code></a></td>
+<td><a href="method.Camera.dup_device_serial_number.html"><code>arv_camera_dup_device_serial_number()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.Camera.get_device_id.html"><code>arv_camera_get_device_id()</code></a></td>
+<td><a href="method.Camera.dup_device_id.html"><code>arv_camera_dup_device_id()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.Device.get_string_feature_value.html"><code>arv_device_get_string_feature_value()</code></a></td>
+<td><a href="method.Device.dup_string_feature_value.html"><code>arv_device_dup_string_feature_value()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.ChunkParser.get_string_value.html"><code>arv_chunk_parser_get_string_value()</code></a></td>
+<td><a href="method.ChunkParser.dup_string_value.html"><code>arv_chunk_parser_dup_string_value()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.GcString.get_value.html"><code>arv_gc_string_get_value()</code></a></td>
+<td><a href="method.GcString.dup_value.html"><code>arv_gc_string_dup_value()</code></a></td>
+</tr>
+<tr>
+<td><a href="method.GcFeatureNode.get_value_as_string.html"><code>arv_gc_feature_node_get_value_as_string()</code></a></td>
+<td><a href="method.GcFeatureNode.dup_value_as_string.html"><code>arv_gc_feature_node_dup_value_as_string()</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>Language bindings copy the returned strings after the function call, which
+leaves a window during which the string may be changed by another thread. They
+should also use&nbsp;the <code>dup</code> functions.</p>
+<p>Enumeration entry names, as returned by
+<a href="method.GcEnumeration.get_string_value.html"><code>arv_gc_enumeration_get_string_value()</code></a> or&nbsp;the <code>dup_available</code>
+functions, are part of the read only Genicam <span class="caps">DOM</span> tree described below, and are
+safe to&nbsp;use.</p>
 <h2 id="genicam-dom-tree">Genicam DOM tree<a class="md-anchor" href="#genicam-dom-tree" title="Permanent link"></a></h2>
 <p>The Genicam data are a <span class="caps">DOM</span> tree, which is write locked once the device is
 created, using <a href="method.DomDocument.set_write_lock.html"><code>arv_dom_document_set_write_lock()</code></a>. While the tree is
@@ -180,8 +260,23 @@ device, after which the tree goes back to a regular, not thread safe, <span clas
 tree. Changing the write lock is not thread safe, and must be done while the
 tree is not used from another&nbsp;thread.</p>
 <p>The evaluation functions of the <a href="class.GcPropertyNode.html"><code>ArvGcPropertyNode</code></a> (value getters
-and setters) and the <a href="class.Evaluator.html"><code>ArvEvaluator</code></a> are not covered by the write
-lock, as they may access the device, and are not thread&nbsp;safe.</p>
+and setters) and the <a href="class.Evaluator.html"><code>ArvEvaluator</code></a> are not protected by the write
+lock, as they may access the device. As well as <a href="method.Gc.set_buffer.html"><code>arv_gc_set_buffer()</code></a>,
+they must be called with the Genicam lock held, using <a href="method.Gc.lock.html"><code>arv_gc_lock()</code></a>,
+when the Genicam data are used from several&nbsp;threads.</p>
+<h2 id="signals-and-callbacks">Signals and callbacks<a class="md-anchor" href="#signals-and-callbacks" title="Permanent link"></a></h2>
+<p>A possible trap is that glib signal callbacks are called from the thread that
+emitted the corresponding signal. For example, the
+<a href="signal.Stream.new-buffer.html"><code>ArvStream::new-buffer</code></a> callback is emitted from the stream packet
+receiving thread, which is an internal thread created by
+<a href="class.GvStream.html"><code>ArvGvStream</code></a>. Feature accesses are safe from this callback, but
+most of the <a href="class.Stream.html"><code>ArvStream</code></a> functions are not, the exceptions being
+<a href="method.Stream.push_buffer.html"><code>arv_stream_push_buffer()</code></a>, <a href="method.Stream.pop_buffer.html"><code>arv_stream_pop_buffer()</code></a>,
+<a href="method.Stream.try_pop_buffer.html"><code>arv_stream_try_pop_buffer()</code></a> and
+<a href="method.Stream.timeout_pop_buffer.html"><code>arv_stream_timeout_pop_buffer()</code></a>.</p>
+<p>The Aravis.Device::device-event signal and the event callback are
+emitted from an internal thread dedicated to the event delivery. See
+<a href="events.html">Event Notifications</a>.</p>
     </div>
   </section>
 </section>
@@ -194,7 +289,13 @@ lock, as they may access the device, and are not thread&nbsp;safe.</p>
     <ul class="toc-list">
       
         
+        <li class="toc-list-item"><a href="#feature-access"><span class="link-text">Feature access</span></a></li>
+        
+        <li class="toc-list-item"><a href="#strings"><span class="link-text">Strings</span></a></li>
+        
         <li class="toc-list-item"><a href="#genicam-dom-tree"><span class="link-text">Genicam DOM tree</span></a></li>
+        
+        <li class="toc-list-item"><a href="#signals-and-callbacks"><span class="link-text">Signals and callbacks</span></a></li>
         
       
     </ul>

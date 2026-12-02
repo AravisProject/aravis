@@ -132,6 +132,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   <h5>Instance methods</h5>
   <div class="links">
   
+    <a class="method" href="method.GcString.dup_value.html">dup_value</a>
+  
     <a class="method" href="method.GcString.get_max_length.html">get_max_length</a>
   
     <a class="method" href="method.GcString.get_value.html">get_value</a>
@@ -249,6 +251,16 @@ SPDX-License-Identifier: LGPL-2.1-or-later
       <div class="docblock">
       
         <div class="">
+          <h6><a href="method.GcString.dup_value.html">arv_gc_string_dup_value</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_gc_string_get_value()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.GcString.get_max_length.html">arv_gc_string_get_max_length</a></h6>
           <div class="docblock">
             No description available.
@@ -261,7 +273,9 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         <div class="">
           <h6><a href="method.GcString.get_value.html">arv_gc_string_get_value</a></h6>
           <div class="docblock">
-            <p><warning><para>Please note the string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be still valid after a new call to this function.</para></warning>.</p>
+            <p>The string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be valid
+anymore after a new call to this function. This function is not thread safe: the string may be changed by a
+feature access from another thread.&nbsp;Use <code>arv_gc_string_dup_value()</code> instead.</p>
           </div>
           <div class="docblock">
             <p></p>
@@ -406,7 +420,9 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         <div class="">
           <h6 id="vfunc-get_value"><a href="vfunc.GcString.get_value.html">Aravis.GcString.get_value</a></h6>
           <div class="docblock">
-            <p><warning><para>Please note the string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be still valid after a new call to this function.</para></warning>.</p>
+            <p>The string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be valid
+anymore after a new call to this function. This function is not thread safe: the string may be changed by a
+feature access from another thread.&nbsp;Use <code>arv_gc_string_dup_value()</code> instead.</p>
           </div>
           <div class="docblock">
             <p></p>

@@ -180,7 +180,17 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="method.Camera.dup_available_triggers.html">dup_available_triggers</a>
   
+    <a class="method" href="method.Camera.dup_device_id.html">dup_device_id</a>
+  
+    <a class="method" href="method.Camera.dup_device_serial_number.html">dup_device_serial_number</a>
+  
+    <a class="method" href="method.Camera.dup_model_name.html">dup_model_name</a>
+  
     <a class="method" href="method.Camera.dup_register.html">dup_register</a>
+  
+    <a class="method" href="method.Camera.dup_string.html">dup_string</a>
+  
+    <a class="method" href="method.Camera.dup_vendor_name.html">dup_vendor_name</a>
   
     <a class="method" href="method.Camera.execute_command.html">execute_command</a>
   
@@ -207,6 +217,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
     <a class="method" href="method.Camera.get_device_id.html">get_device_id</a>
   
     <a class="method" href="method.Camera.get_device_serial_number.html">get_device_serial_number</a>
+  
+    <a class="method" href="method.Camera.get_event_id.html">get_event_id</a>
   
     <a class="method" href="method.Camera.get_exposure_time.html">get_exposure_time</a>
   
@@ -366,6 +378,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="method.Camera.is_uv_device.html">is_uv_device</a>
   
+    <a class="method" href="method.Camera.lock_genicam.html">lock_genicam</a>
+  
     <a class="method" href="method.Camera.select_and_enable_component.html">select_and_enable_component</a>
   
     <a class="method" href="method.Camera.select_black_level.html">select_black_level</a>
@@ -435,6 +449,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
     <a class="method" href="method.Camera.start_acquisition.html">start_acquisition</a>
   
     <a class="method" href="method.Camera.stop_acquisition.html">stop_acquisition</a>
+  
+    <a class="method" href="method.Camera.unlock_genicam.html">unlock_genicam</a>
   
     <a class="method" href="method.Camera.uv_get_bandwidth.html">uv_get_bandwidth</a>
   
@@ -787,12 +803,62 @@ In general, these human-readable strings cannot be used as&nbsp;settings.</p>
         </div>
       
         <div class="">
+          <h6><a href="method.Camera.dup_device_id.html">arv_camera_dup_device_id</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_camera_get_device_id()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Camera.dup_device_serial_number.html">arv_camera_dup_device_serial_number</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_camera_get_device_serial_number()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Camera.dup_model_name.html">arv_camera_dup_model_name</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_camera_get_model_name()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.Camera.dup_register.html">arv_camera_dup_register</a></h6>
           <div class="docblock">
             No description available.
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.31</span></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Camera.dup_string.html">arv_camera_dup_string</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_camera_get_string()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Camera.dup_vendor_name.html">arv_camera_dup_vendor_name</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_camera_get_vendor_name()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
           </div>
         </div>
       
@@ -910,7 +976,8 @@ if chunk mode is active. Please see&nbsp;arv_camera_set_chunk_mode().</p>
         <div class="">
           <h6><a href="method.Camera.get_device_id.html">arv_camera_get_device_id</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned string is owned by the Genicam data. This function is not thread safe, as the string may be
+changed, or freed, by a feature access from another thread.&nbsp;Use <code>arv_camera_dup_device_id()</code> instead.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
@@ -920,10 +987,22 @@ if chunk mode is active. Please see&nbsp;arv_camera_set_chunk_mode().</p>
         <div class="">
           <h6><a href="method.Camera.get_device_serial_number.html">arv_camera_get_device_serial_number</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned string is owned by the Genicam data. This function is not thread safe, as the string may be
+changed, or freed, by a feature access from another thread.&nbsp;Use <code>arv_camera_dup_device_serial_number()</code> instead.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.8</span></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Camera.get_event_id.html">arv_camera_get_event_id</a></h6>
+          <div class="docblock">
+            <p>Retrieves the identifier of an event, as sent by the camera in its event notifications.&nbsp;See
+<code>arv_device_get_event_id()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
           </div>
         </div>
       
@@ -1170,7 +1249,8 @@ if chunk mode is active. Please see&nbsp;arv_camera_set_chunk_mode().</p>
         <div class="">
           <h6><a href="method.Camera.get_model_name.html">arv_camera_get_model_name</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned string is owned by the Genicam data. This function is not thread safe, as the string may be
+changed, or freed, by a feature access from another thread.&nbsp;Use <code>arv_camera_dup_model_name()</code> instead.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
@@ -1231,7 +1311,8 @@ for the creation of the stream&nbsp;buffers.</p>
         <div class="">
           <h6><a href="method.Camera.get_string.html">arv_camera_get_string</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned string is owned by the Genicam data. This function is not thread safe, as the string may be
+changed, or freed, by a feature access from another thread.&nbsp;Use <code>arv_camera_dup_string()</code> instead.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
@@ -1252,7 +1333,8 @@ to actually use this source as a&nbsp;trigger.</p>
         <div class="">
           <h6><a href="method.Camera.get_vendor_name.html">arv_camera_get_vendor_name</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned string is owned by the Genicam data. This function is not thread safe, as the string may be
+changed, or freed, by a feature access from another thread.&nbsp;Use <code>arv_camera_dup_vendor_name()</code> instead.</p>
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
@@ -1728,6 +1810,17 @@ set before the call to&nbsp;arv_camera_create_stream().</p>
         </div>
       
         <div class="">
+          <h6><a href="method.Camera.lock_genicam.html">arv_camera_lock_genicam</a></h6>
+          <div class="docblock">
+            <p>Locks the access to the camera Genicam data, in order to make a sequence of feature accesses atomic.&nbsp;See
+<code>arv_device_lock_genicam()</code>. Only the Genicam data are protected, not the other camera&nbsp;functions.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.Camera.select_and_enable_component.html">arv_camera_select_and_enable_component</a></h6>
           <div class="docblock">
             <p>Select and enable the given&nbsp;component.</p>
@@ -2087,6 +2180,16 @@ configured to use a software trigger,&nbsp;using <code>arv_camera_set_trigger</c
           </div>
           <div class="docblock">
             <p><span class="emblem available">since: 0.8.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.Camera.unlock_genicam.html">arv_camera_unlock_genicam</a></h6>
+          <div class="docblock">
+            <p>Unlocks the access to the camera Genicam data,&nbsp;see <code>arv_camera_lock_genicam()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
           </div>
         </div>
       

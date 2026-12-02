@@ -144,6 +144,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   <h5>Instance methods</h5>
   <div class="links">
   
+    <a class="method" href="method.ChunkParser.dup_string_value.html">dup_string_value</a>
+  
     <a class="method" href="method.ChunkParser.get_boolean_value.html">get_boolean_value</a>
   
     <a class="method" href="method.ChunkParser.get_float_value.html">get_float_value</a>
@@ -298,6 +300,16 @@ functions are simple convenience wrappers that handle the setting of ChunkModeAc
       <div class="docblock">
       
         <div class="">
+          <h6><a href="method.ChunkParser.dup_string_value.html">arv_chunk_parser_dup_string_value</a></h6>
+          <div class="docblock">
+            <p>Thread safe version&nbsp;of <code>arv_chunk_parser_get_string_value()</code>.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available-next" title="This method will be available in the next stable release">unstable</span>&nbsp;<span class="emblem available">since: 0.10.0</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.ChunkParser.get_boolean_value.html">arv_chunk_parser_get_boolean_value</a></h6>
           <div class="docblock">
             No description available.
@@ -330,7 +342,9 @@ functions are simple convenience wrappers that handle the setting of ChunkModeAc
         <div class="">
           <h6><a href="method.ChunkParser.get_string_value.html">arv_chunk_parser_get_string_value</a></h6>
           <div class="docblock">
-            No description available.
+            <p>The returned string is owned by the parser Genicam data. This function is not thread safe, as the string may be
+changed by another access to the same parser from another thread.&nbsp;Use <code>arv_chunk_parser_dup_string_value()</code>
+instead.</p>
           </div>
           <div class="docblock">
             <p></p>

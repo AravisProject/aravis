@@ -126,6 +126,8 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   <h5>Methods</h5>
   <div class="links">
   
+    <a class="method" href="method.GcString.dup_value.html">dup_value</a>
+  
     <a class="method" href="method.GcString.get_max_length.html">get_max_length</a>
   
     <a class="method current" href="method.GcString.get_value.html">get_value</a>
@@ -179,12 +181,14 @@ SPDX-License-Identifier: LGPL-2.1-or-later
         Description
         <a class="anchor" href="#description"></a>
         
-        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvgcstring.c#L39">[src]</a>
+        <a class="srclink" title="go to source location" href="https://github.com/AravisProject/aravis/blob/main/src/arvgcstring.c#L40">[src]</a>
         
       </h4>
 
       <div class="docblock">
-        <p><warning><para>Please note the string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be still valid after a new call to this function.</para></warning>.</p>
+        <p>The string content is still owned by&nbsp;the <code>gc_string</code> object, which means the returned pointer may not be valid
+anymore after a new call to this function. This function is not thread safe: the string may be changed by a
+feature access from another thread. Use <a href="method.GcString.dup_value.html"><code>arv_gc_string_dup_value()</code></a>&nbsp;instead.</p>
       </div>
 
       <div class="docblock">
