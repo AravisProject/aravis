@@ -112,6 +112,7 @@ description_content[] =
 "  description [<feature>] ...:      show the full feature description\n"
 "  control <feature>[=<value>] ...:  read/write device features\n"
 "  network <setting>[=<value>]...:   read/write network settings\n"
+"  event-id [<event>] ...:           show event identifiers\n"
 "  force-ip ip=<address>...:         configure cameras with otherwise inaccessible subnets\n"
 "\n"
 "If no command is given, this utility will list all the available devices.\n"
@@ -123,6 +124,7 @@ description_content[] =
 "arv-tool-" ARAVIS_API_VERSION " control Width=128 Height=128 Gain R[0x10000]=0x10\n"
 "arv-tool-" ARAVIS_API_VERSION " features\n"
 "arv-tool-" ARAVIS_API_VERSION " description Width Height\n"
+"arv-tool-" ARAVIS_API_VERSION " event-id ExposureEnd\n"
 "arv-tool-" ARAVIS_API_VERSION " network mode=PersistentIP\n"
 "arv-tool-" ARAVIS_API_VERSION " network ip=192.168.0.1 mask=255.255.255.0 gateway=192.168.0.254\n"
 "arv-tool-" ARAVIS_API_VERSION " -n 'Daheng*' force-ip ip=192.168.0.1\n"
@@ -704,6 +706,46 @@ out:
 }
 
 static void
+arv_tool_event_id (int argc, char **argv, ArvDevice *device)
+{
+	const char **events = NULL;
+	guint n_events;
+	guint i;
+
+	if (argc > 2) {
+		events = (const char **) &argv[2];
+		n_events = argc - 2;
+	} else {
+		GError *error = NULL;
+
+		/* All the events of the EventSelector feature */
+		events = arv_device_dup_available_enumeration_feature_values_as_strings (device, "EventSelector",
+											 &n_events, &error);
+		if (error != NULL) {
+			printf ("%s\n", error->message);
+			g_clear_error (&error);
+			return;
+		}
+	}
+
+	for (i = 0; i < n_events; i++) {
+		GError *error = NULL;
+		guint event_id;
+
+		event_id = arv_device_get_event_id (device, events[i], &error);
+		if (error == NULL)
+			printf ("%s = 0x%04x\n", events[i], event_id);
+		else {
+			printf ("%s: %s\n", events[i], error->message);
+			g_clear_error (&error);
+		}
+	}
+
+	if (argc <= 2)
+		g_free (events);
+}
+
+static void
 arv_tool_execute_command (int argc, char **argv, ArvDevice *device,
 			  ArvRegisterCachePolicy register_cache_policy,
 			  ArvRangeCheckPolicy range_check_policy,
@@ -765,6 +807,8 @@ arv_tool_execute_command (int argc, char **argv, ArvDevice *device,
                 arv_tool_control (argc, argv, device);
         } else if (g_strcmp0 (command, "network") == 0) {
                 arv_tool_network (argc, argv, device);
+        } else if (g_strcmp0 (command, "event-id") == 0) {
+                arv_tool_event_id (argc, argv, device);
 	} else {
 		printf ("Unknown command\n");
 	}

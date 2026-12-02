@@ -40,6 +40,9 @@
 #include <arvgcenumeration.h>
 #include <arvgcregister.h>
 #include <arvgcstring.h>
+#include <arvgcportprivate.h>
+#include <arvgcpropertynode.h>
+#include <arvgcstructentrynode.h>
 #include <arvstream.h>
 #include <arvdebug.h>
 
@@ -852,6 +855,126 @@ arv_device_unlock_genicam (ArvDevice *device)
 	g_return_if_fail (ARV_IS_GC (genicam));
 
 	arv_gc_unlock (genicam);
+}
+
+/* Maximum number of node links followed from the event feature to the event port */
+#define ARV_DEVICE_EVENT_PORT_SEARCH_DEPTH	4
+
+static gboolean
+_find_event_id (ArvGcNode *node, guint depth, guint *event_id)
+{
+	ArvDomNode *iter;
+
+	if (node == NULL || depth == 0)
+		return FALSE;
+
+	if (ARV_IS_GC_PORT (node))
+		return arv_gc_port_get_event_id (ARV_GC_PORT (node), event_id);
+
+	/* The port of a struct entry is the one of its parent struct register */
+	if (ARV_IS_GC_STRUCT_ENTRY_NODE (node))
+		return _find_event_id (ARV_GC_NODE (arv_dom_node_get_parent_node (ARV_DOM_NODE (node))),
+				       depth - 1, event_id);
+
+	for (iter = arv_dom_node_get_first_child (ARV_DOM_NODE (node));
+	     iter != NULL;
+	     iter = arv_dom_node_get_next_sibling (iter)) {
+		if (!ARV_IS_GC_PROPERTY_NODE (iter))
+			continue;
+
+		switch (arv_gc_property_node_get_node_type (ARV_GC_PROPERTY_NODE (iter))) {
+			case ARV_GC_PROPERTY_NODE_TYPE_P_PORT:
+			case ARV_GC_PROPERTY_NODE_TYPE_P_FEATURE:
+			case ARV_GC_PROPERTY_NODE_TYPE_P_VALUE:
+				if (_find_event_id (arv_gc_property_node_get_linked_node (ARV_GC_PROPERTY_NODE (iter)),
+						    depth - 1, event_id))
+					return TRUE;
+				break;
+			default:
+				break;
+		}
+	}
+
+	return FALSE;
+}
+
+/**
+ * arv_device_get_event_id:
+ * @device: a #ArvDevice
+ * @event_name: an event name, as listed by the EventSelector feature
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Retrieves the identifier of an event, as sent by the device in its event notifications. This identifier is the
+ * EventID of the Genicam port giving access to the event data, which is found by following the links of the
+ * `Event<name>` feature. The value of the `Event<name>` feature is not always the event identifier, and is only used
+ * when no event port is reachable from it.
+ *
+ * Returns: the event identifier, 0 on error.
+ *
+ * Since: 0.10.0
+ */
+
+guint
+arv_device_get_event_id (ArvDevice *device, const char *event_name, GError **error)
+{
+	ArvGc *genicam;
+	ArvGcNode *node;
+	GError *local_error = NULL;
+	char *name;
+	gboolean found = FALSE;
+	guint event_id = 0;
+
+	g_return_val_if_fail (ARV_IS_DEVICE (device), 0);
+	g_return_val_if_fail (event_name != NULL, 0);
+	g_return_val_if_fail (error == NULL || *error == NULL, 0);
+
+	genicam = arv_device_get_genicam (device);
+	if (!ARV_IS_GC (genicam)) {
+		g_set_error (error, ARV_DEVICE_ERROR, ARV_DEVICE_ERROR_GENICAM_NOT_FOUND, "Genicam data not found");
+		return 0;
+	}
+
+	name = g_strdup_printf ("Event%s", event_name);
+
+	arv_gc_lock (genicam);
+
+	node = arv_gc_get_node (genicam, name);
+	if (node != NULL)
+		found = _find_event_id (node, ARV_DEVICE_EVENT_PORT_SEARCH_DEPTH, &event_id);
+
+	/* No event port reachable, fall back to the Event<name> value */
+	if (node != NULL && !found && ARV_IS_GC_INTEGER (node)) {
+		gint64 value;
+
+		value = arv_gc_integer_get_value (ARV_GC_INTEGER (node), &local_error);
+		if (local_error == NULL) {
+			event_id = (guint) value;
+			found = TRUE;
+		}
+	}
+
+	arv_gc_unlock (genicam);
+
+	g_free (name);
+
+	if (node == NULL) {
+		g_set_error (error, ARV_DEVICE_ERROR, ARV_DEVICE_ERROR_FEATURE_NOT_FOUND,
+			     "[%s] Event feature not found", event_name);
+		return 0;
+	}
+
+	if (local_error != NULL) {
+		g_propagate_error (error, local_error);
+		return 0;
+	}
+
+	if (!found) {
+		g_set_error (error, ARV_DEVICE_ERROR, ARV_DEVICE_ERROR_WRONG_FEATURE,
+			     "[%s] No event port reachable, and event feature is not an integer", event_name);
+		return 0;
+	}
+
+	return event_id;
 }
 
 /**
