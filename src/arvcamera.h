@@ -202,6 +202,8 @@ ARV_API char *		arv_camera_dup_string			(ArvCamera *camera, const char *feature,
 ARV_API void		arv_camera_lock_genicam			(ArvCamera *camera);
 ARV_API void		arv_camera_unlock_genicam		(ArvCamera *camera);
 
+ARV_API guint		arv_camera_get_event_id			(ArvCamera *camera, const char *event_name, GError **error);
+
 ARV_API void		arv_camera_set_integer			(ArvCamera *camera, const char *feature, gint64 value, GError **error);
 ARV_API gint64		arv_camera_get_integer			(ArvCamera *camera, const char *feature, GError **error);
 ARV_API void		arv_camera_get_integer_bounds		(ArvCamera *camera, const char *feature, gint64 *min, gint64 *max, GError **error);

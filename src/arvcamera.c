@@ -2945,6 +2945,30 @@ arv_camera_unlock_genicam (ArvCamera *camera)
 	arv_device_unlock_genicam (priv->device);
 }
 
+/**
+ * arv_camera_get_event_id:
+ * @camera: a #ArvCamera
+ * @event_name: an event name, as listed by the EventSelector feature
+ * @error: a #GError placeholder, %NULL to ignore
+ *
+ * Retrieves the identifier of an event, as sent by the camera in its event notifications. See
+ * [method@ArvDevice.get_event_id].
+ *
+ * Returns: the event identifier, 0 on error.
+ *
+ * Since: 0.10.0
+ */
+
+guint
+arv_camera_get_event_id (ArvCamera *camera, const char *event_name, GError **error)
+{
+	ArvCameraPrivate *priv = arv_camera_get_instance_private (camera);
+
+	g_return_val_if_fail (ARV_IS_CAMERA (camera), 0);
+
+	return arv_device_get_event_id (priv->device, event_name, error);
+}
+
 
 static void
 arv_camera_set_string_if_different (ArvCamera *camera, const char *feature, const char *value, GError **error)
