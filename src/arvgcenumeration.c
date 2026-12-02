@@ -395,7 +395,7 @@ _set_int_value (ArvGcEnumeration *enumeration, gint64 value, GError **error)
 
 			if (!found) {
 				g_set_error (error, ARV_GC_ERROR, ARV_GC_ERROR_OUT_OF_RANGE,
-					     "[%s] Value %" G_GINT64_FORMAT " not found",
+					     "[%s] Value %" G_GINT64_FORMAT " not available",
 					     arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (enumeration)),
                                              value);
 				return FALSE;
@@ -524,8 +524,7 @@ _set_string_value (ArvGcEnumeration *enumeration, const char *value, GError **er
 			_set_int_value (enumeration, enum_value, &local_error);
 
 			if (local_error != NULL) {
-                                g_propagate_prefixed_error (error, local_error, "[%s] ",
-                                                            arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (enumeration)));
+                                g_propagate_error (error, local_error);
 				return FALSE;
 			}
 
