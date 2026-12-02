@@ -1328,9 +1328,27 @@ lock_test (void)
         g_assert (!arv_gc_feature_node_is_locked (ARV_GC_FEATURE_NODE (node), &error));
         g_assert (error == NULL);
 
+        g_assert_cmpint (arv_gc_feature_node_get_actual_access_mode (ARV_GC_FEATURE_NODE (node)), ==,
+                         ARV_GC_ACCESS_MODE_RW);
+
         arv_gc_integer_set_value (ARV_GC_INTEGER (lock), 10, &error);
         g_assert (arv_gc_feature_node_is_locked (ARV_GC_FEATURE_NODE (node), &error));
         g_assert (error == NULL);
+
+        /* A locked feature is read only */
+        g_assert_cmpint (arv_gc_feature_node_get_actual_access_mode (ARV_GC_FEATURE_NODE (node)), ==,
+                         ARV_GC_ACCESS_MODE_RO);
+
+        arv_gc_set_access_check_policy (genicam, ARV_ACCESS_CHECK_POLICY_ENABLE);
+        arv_gc_integer_set_value (ARV_GC_INTEGER (node), 1, &error);
+        g_assert_error (error, ARV_GC_ERROR, ARV_GC_ERROR_READ_ONLY);
+        g_clear_error (&error);
+        arv_gc_set_access_check_policy (genicam, ARV_ACCESS_CHECK_POLICY_DISABLE);
+
+        arv_gc_integer_set_value (ARV_GC_INTEGER (lock), 0, &error);
+        g_assert (error == NULL);
+        g_assert_cmpint (arv_gc_feature_node_get_actual_access_mode (ARV_GC_FEATURE_NODE (node)), ==,
+                         ARV_GC_ACCESS_MODE_RW);
 
 	node = arv_gc_get_node (genicam, "LockedByFloat");
 	g_assert (ARV_IS_GC_INTEGER_NODE (node));
