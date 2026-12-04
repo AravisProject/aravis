@@ -446,6 +446,47 @@ gst_aravis_add_chunk_meta (GstAravis *gst_aravis, ArvBuffer *arv_buffer, GstBuff
 #endif
 }
 
+/*
+ * Several pixel formats have the same caps (e.g. YUY2: YUV422_YUYV_Packed, YCbCr422_8_Packed), and
+ * arv_pixel_format_from_gst_caps() returns the first one, whether the camera supports it or not. When the camera does
+ * not support it, use an available pixel format of the camera with the same caps instead.
+ */
+static ArvPixelFormat
+gst_aravis_select_available_pixel_format (GstAravis *gst_aravis, ArvPixelFormat pixel_format)
+{
+	gint64 *pixel_formats;
+	unsigned int n_pixel_formats = 0, i;
+	const char *caps_string;
+	ArvPixelFormat selected = pixel_format;
+
+	pixel_formats = arv_camera_dup_available_pixel_formats (gst_aravis->camera, &n_pixel_formats, NULL);
+	if (pixel_formats == NULL)
+		return pixel_format;
+
+	for (i = 0; i < n_pixel_formats; i++) {
+		if ((ArvPixelFormat) pixel_formats[i] == pixel_format) {
+			g_free (pixel_formats);
+			return pixel_format;
+		}
+	}
+
+	caps_string = arv_pixel_format_to_gst_caps_string (pixel_format);
+	for (i = 0; caps_string != NULL && i < n_pixel_formats; i++) {
+		const char *available_caps_string = arv_pixel_format_to_gst_caps_string ((ArvPixelFormat) pixel_formats[i]);
+
+		if (g_strcmp0 (caps_string, available_caps_string) == 0) {
+			selected = (ArvPixelFormat) pixel_formats[i];
+			GST_INFO_OBJECT (gst_aravis, "Pixel format 0x%08x is not available, using 0x%08x with the same caps",
+					 pixel_format, selected);
+			break;
+		}
+	}
+
+	g_free (pixel_formats);
+
+	return selected;
+}
+
 static gboolean
 gst_aravis_set_caps (GstBaseSrc *src, GstCaps *caps)
 {
@@ -495,6 +536,8 @@ gst_aravis_set_caps (GstBaseSrc *src, GstCaps *caps)
 	format_string = gst_structure_get_string (structure, "format");
 
 	pixel_format = arv_pixel_format_from_gst_caps (gst_structure_get_name (structure), format_string, bpp, depth);
+	if (pixel_format)
+		pixel_format = gst_aravis_select_available_pixel_format (gst_aravis, pixel_format);
 
 	if (!pixel_format) {
 		GST_ERROR_OBJECT (src, "did not find matching pixel_format");
