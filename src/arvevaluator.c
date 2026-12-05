@@ -159,7 +159,7 @@ static ArvEvaluatorTokenInfos arv_evaluator_token_infos[] = {
 	{"",		0,	FALSE,	1, 0}, /* UNKNOWN */
 	{",",		0, 	FALSE,	0, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_LEFT_TO_RIGHT}, /* COMMA */
 	{"?",		5,	FALSE,	3, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_RIGHT_TO_LEFT}, /* TERNARY_QUESTION_MARK */
-	{":",		5,	FALSE,	1, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_RIGHT_TO_LEFT}, /* TERNARY_COLON */
+	{":",		5,	FALSE,	3, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_RIGHT_TO_LEFT}, /* TERNARY_COLON */
 	{"||",		10,	FALSE,	2, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_LEFT_TO_RIGHT}, /* LOGICAL_OR */
 	{"&&",		20,	FALSE,	2, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_LEFT_TO_RIGHT}, /* LOGICAL_AND */
 	{"|",		40,	FALSE,	2, ARV_EVALUATOR_TOKEN_ASSOCIATIVITY_LEFT_TO_RIGHT}, /* BITWISE_OR */
@@ -945,9 +945,11 @@ evaluate (GSList *token_stack, GHashTable *variables, gint64 *v_int64, double *v
 					goto CLEANUP;
 				}
 				break;
-			case ARV_EVALUATOR_TOKEN_TERNARY_COLON:
-				break;
 			case ARV_EVALUATOR_TOKEN_TERNARY_QUESTION_MARK:
+				/* A '?' is replaced by its ':' during parsing, so this one has no ':' */
+				status = ARV_EVALUATOR_STATUS_SYNTAX_ERROR;
+				goto CLEANUP;
+			case ARV_EVALUATOR_TOKEN_TERNARY_COLON:
 				if (arv_value_get_int64 (&stack[index-2].value) != 0) {
 					arv_value_copy(&stack[index - 2].value, &stack[index - 1].value);
 					stack[index - 2].parenthesis_level = stack[index - 1].parenthesis_level;
@@ -1084,6 +1086,26 @@ parse_to_stacks (ArvEvaluator *evaluator, char *expression, ArvEvaluatorParserSt
 					goto CLEANUP;
 				}
 				state->garbage_stack = g_slist_prepend (state->garbage_stack, token);
+			} else if (token->token_id == ARV_EVALUATOR_TOKEN_TERNARY_COLON) {
+				/* Complete the true branch, including any nested ternary operator, up to the
+				 * matching '?'. The ':' then stands for the whole ternary operator, so that
+				 * an enclosing ':' finds the next unmatched '?'. */
+				while (state->operator_stack != NULL &&
+				       ((ArvEvaluatorToken *) state->operator_stack->data)->token_id !=
+				       ARV_EVALUATOR_TOKEN_TERNARY_QUESTION_MARK &&
+				       !arv_evaluator_token_is_left_parenthesis (state->operator_stack->data)) {
+					state->token_stack = g_slist_prepend (state->token_stack, state->operator_stack->data);
+					state->operator_stack = g_slist_delete_link (state->operator_stack, state->operator_stack);
+				}
+				if (state->operator_stack == NULL ||
+				    ((ArvEvaluatorToken *) state->operator_stack->data)->token_id !=
+				    ARV_EVALUATOR_TOKEN_TERNARY_QUESTION_MARK) {
+					status = ARV_EVALUATOR_STATUS_SYNTAX_ERROR;
+					goto CLEANUP;
+				}
+				state->garbage_stack = g_slist_prepend (state->garbage_stack, state->operator_stack->data);
+				state->operator_stack = g_slist_delete_link (state->operator_stack, state->operator_stack);
+				state->operator_stack = g_slist_prepend (state->operator_stack, token);
 			} else if (arv_evaluator_token_is_operator (token)) {
 				while (state->operator_stack != NULL &&
 				       arv_evaluator_token_compare_precedence (token, state->operator_stack->data)) {
