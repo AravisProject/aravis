@@ -1153,8 +1153,47 @@ arv_pixel_format_to_gst_caps_string_full (ArvPixelFormat pixel_format,
 	return arv_pixel_format_to_gst_caps_string (pixel_format);
 }
 
+static gboolean
+_is_pixel_format_available (ArvPixelFormat pixel_format,
+			    const gint64 *available_pixel_formats,
+			    guint n_available_pixel_formats)
+{
+	guint i;
+
+	if (available_pixel_formats == NULL)
+		return TRUE;
+
+	for (i = 0; i < n_available_pixel_formats; i++)
+		if ((ArvPixelFormat) available_pixel_formats[i] == pixel_format)
+			return TRUE;
+
+	return FALSE;
+}
+
+/**
+ * arv_pixel_format_from_gst_caps_full:
+ * @name: a gstreamer caps structure name (e.g. video/x-raw)
+ * @format: the caps format field
+ * @bpp: bits per pixel, or 0 to ignore
+ * @depth: depth, or 0 to ignore
+ * @available_pixel_formats: (array length=n_available_pixel_formats) (nullable): a list of available pixel formats,
+ * as returned by arv_camera_dup_available_pixel_formats()
+ * @n_available_pixel_formats: number of elements in @available_pixel_formats
+ *
+ * Several pixel formats may be described by the same caps (e.g. YUY2 is used for YUV422_YUYV_Packed,
+ * YCbCr422_8_Packed and the custom YUV 422 YUYV format). This function returns the first pixel format matching the
+ * caps that is in @available_pixel_formats. If @available_pixel_formats is %NULL, the first pixel format matching the
+ * caps is returned, like arv_pixel_format_from_gst_caps().
+ *
+ * Return value: a matching pixel format, 0 if not found.
+ *
+ * Since: 0.10
+ */
+
 ArvPixelFormat
-arv_pixel_format_from_gst_caps (const char *name, const char *format, int bpp, int depth)
+arv_pixel_format_from_gst_caps_full (const char *name, const char *format, int bpp, int depth,
+				     const gint64 *available_pixel_formats,
+				     guint n_available_pixel_formats)
 {
 	unsigned int i;
 
@@ -1166,16 +1205,33 @@ arv_pixel_format_from_gst_caps (const char *name, const char *format, int bpp, i
 		    (bpp > 0 && bpp != arv_gst_caps_infos[i].bpp))
 			continue;
 
-		if (strcmp (name, "video/x-raw") == 0 &&
-		    strcmp (format, arv_gst_caps_infos[i].format) == 0)
-			return arv_gst_caps_infos[i].pixel_format;
-
-		if (strcmp (name, "video/x-bayer") == 0 &&
-		    strcmp (format, arv_gst_caps_infos[i].format) == 0)
+		if ((strcmp (name, "video/x-raw") == 0 || strcmp (name, "video/x-bayer") == 0) &&
+		    strcmp (format, arv_gst_caps_infos[i].format) == 0 &&
+		    _is_pixel_format_available (arv_gst_caps_infos[i].pixel_format,
+						available_pixel_formats, n_available_pixel_formats))
 			return arv_gst_caps_infos[i].pixel_format;
 	}
 
 	return 0;
+}
+
+/**
+ * arv_pixel_format_from_gst_caps:
+ * @name: a gstreamer caps structure name (e.g. video/x-raw)
+ * @format: the caps format field
+ * @bpp: bits per pixel, or 0 to ignore
+ * @depth: depth, or 0 to ignore
+ *
+ * Several pixel formats may be described by the same caps. See arv_pixel_format_from_gst_caps_full() for a
+ * selection restricted to a list of available pixel formats.
+ *
+ * Return value: the first pixel format matching the caps, 0 if not found.
+ */
+
+ArvPixelFormat
+arv_pixel_format_from_gst_caps (const char *name, const char *format, int bpp, int depth)
+{
+	return arv_pixel_format_from_gst_caps_full (name, format, bpp, depth, NULL, 0);
 }
 
 const char *
