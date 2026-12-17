@@ -2098,6 +2098,24 @@ arv_gv_device_load_genicam (ArvGvDevice *gv_device, GError **error)
 
 /* ArvDevice implemenation */
 
+static gint
+arv_gv_device_get_n_stream_channels (ArvDevice *device, GError **error)
+{
+	return arv_device_get_integer_feature_value (device, "ArvGevStreamChannelCount", error);
+}
+
+static void
+arv_gv_device_select_stream_channel (ArvDevice *device, gint channel_id, GError **error)
+{
+	arv_device_set_integer_feature_value (device, "ArvGevStreamChannelSelector", channel_id, error);
+}
+
+static gint
+arv_gv_device_get_current_stream_channel (ArvDevice *device, GError **error)
+{
+	return arv_device_get_integer_feature_value (device, "ArvGevStreamChannelSelector", error);
+}
+
 static ArvStream *
 arv_gv_device_create_stream (ArvDevice *device, ArvStreamCallback callback, void *user_data, GDestroyNotify destroy, GError **error)
 {
@@ -2479,6 +2497,9 @@ arv_gv_device_class_init (ArvGvDeviceClass *gv_device_class)
 	object_class->get_property = arv_gv_device_get_property;
 
 	device_class->create_stream = arv_gv_device_create_stream;
+	device_class->get_n_stream_channels = arv_gv_device_get_n_stream_channels;
+	device_class->select_stream_channel = arv_gv_device_select_stream_channel;
+	device_class->get_current_stream_channel = arv_gv_device_get_current_stream_channel;
 	device_class->get_genicam_xml = arv_gv_device_get_genicam_xml;
 	device_class->get_genicam = arv_gv_device_get_genicam;
 	device_class->read_memory = arv_gv_device_read_memory;

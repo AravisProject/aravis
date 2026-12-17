@@ -103,6 +103,9 @@ struct _ArvDeviceClass {
 
 	ArvStream *	(*create_stream)	(ArvDevice *device, ArvStreamCallback callback, void *user_data,
                                                  GDestroyNotify destroy, GError **error);
+	gint		(*get_n_stream_channels)	(ArvDevice *device, GError **error);
+	void		(*select_stream_channel)	(ArvDevice *device, gint channel_id, GError **error);
+	gint		(*get_current_stream_channel)	(ArvDevice *device, GError **error);
 
 	const char *	(*get_genicam_xml)	(ArvDevice *device, size_t *size);
 	ArvGc *		(*get_genicam)		(ArvDevice *device);
@@ -123,12 +126,16 @@ struct _ArvDeviceClass {
 #endif
 
         /* Padding for future expansion */
-        gpointer padding[10];
+        gpointer padding[7];
 };
 
 ARV_API ArvStream *	arv_device_create_stream        	(ArvDevice *device,
                                                                  ArvStreamCallback callback, void *user_data,
                                                                  GDestroyNotify destroy, GError **error);
+
+ARV_API gint		arv_device_get_n_stream_channels	(ArvDevice *device, GError **error);
+ARV_API void		arv_device_select_stream_channel	(ArvDevice *device, gint channel_id, GError **error);
+ARV_API gint		arv_device_get_current_stream_channel	(ArvDevice *device, GError **error);
 
 ARV_API gboolean        arv_device_start_acquisition            (ArvDevice *device, GError **error);
 ARV_API gboolean        arv_device_stop_acquisition             (ArvDevice *device, GError **error);

@@ -89,7 +89,8 @@ typedef struct {
 } ArvUvspLeader;
 
 typedef struct {
-	guint32 unknown0;
+	guint16 status;
+	guint16 reserved;
 	guint64 payload_size;
 } ArvUvspTrailerInfos;
 

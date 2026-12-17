@@ -60,6 +60,10 @@ ARV_API ArvDevice *	arv_camera_get_device		(ArvCamera *camera);
 ARV_API ArvStream *	arv_camera_create_stream	(ArvCamera *camera, ArvStreamCallback callback, void *user_data,
                                                          GDestroyNotify destroy, GError **error);
 
+ARV_API gint		arv_camera_get_n_stream_channels	(ArvCamera *camera, GError **error);
+ARV_API void		arv_camera_select_stream_channel	(ArvCamera *camera, gint channel_id, GError **error);
+ARV_API gint		arv_camera_get_current_stream_channel	(ArvCamera *camera, GError **error);
+
 /* Device informations */
 
 ARV_API const char *	arv_camera_get_vendor_name		(ArvCamera *camera, GError **error);

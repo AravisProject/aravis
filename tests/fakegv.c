@@ -208,6 +208,20 @@ stream_test (void)
 	g_usleep (2000000);
 }
 
+static void
+stream_channel_test (void)
+{
+	GError *error = NULL;
+
+	g_assert_cmpint (arv_camera_get_n_stream_channels (camera, &error), ==, 1);
+	g_assert_no_error (error);
+
+	arv_camera_select_stream_channel (camera, 0, &error);
+	g_assert_no_error (error);
+	g_assert_cmpint (arv_camera_get_current_stream_channel (camera, &error), ==, 0);
+	g_assert_no_error (error);
+}
+
 #define N_BUFFERS	5
 
 static struct {
@@ -421,6 +435,7 @@ main (int argc, char *argv[])
 	g_test_add_func ("/fakegv/device_registers", register_test);
 	g_test_add_func ("/fakegv/acquisition", acquisition_test);
 	g_test_add_func ("/fakegv/stream", stream_test);
+	g_test_add_func ("/fakegv/stream_channel", stream_channel_test);
 	g_test_add_func ("/fakegv/dynamic_roi", dynamic_roi_test);
 #if ARAVIS_HAS_EVENT
 	g_test_add_func ("/fakegv/event", event_test);

@@ -675,7 +675,7 @@ main (int argc, char **argv)
 		}
 
 		if (arv_camera_is_gv_device (camera)) {
-			if (error == NULL) arv_camera_gv_select_stream_channel (camera, arv_option_gv_stream_channel, &error);
+			if (error == NULL) arv_camera_select_stream_channel (camera, arv_option_gv_stream_channel, &error);
 			if (error == NULL) arv_camera_gv_set_packet_delay (camera, arv_option_gv_packet_delay, &error);
 			if (error == NULL) arv_camera_gv_set_packet_size (camera, arv_option_gv_packet_size, &error);
                         arv_camera_gv_set_stream_options (camera, arv_option_no_packet_socket ?
@@ -718,8 +718,8 @@ main (int argc, char **argv)
 			}
 
 			if (arv_camera_is_gv_device (camera)) {
-				if (error == NULL) gv_n_channels = arv_camera_gv_get_n_stream_channels (camera, &error);
-				if (error == NULL) gv_channel_id = arv_camera_gv_get_current_stream_channel (camera, &error);
+				if (error == NULL) gv_n_channels = arv_camera_get_n_stream_channels (camera, &error);
+				if (error == NULL) gv_channel_id = arv_camera_get_current_stream_channel (camera, &error);
 				if (error == NULL) gv_packet_delay = arv_camera_gv_get_packet_delay (camera, &error);
 			}
 
