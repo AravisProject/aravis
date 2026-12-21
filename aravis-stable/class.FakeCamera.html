@@ -174,11 +174,15 @@ SPDX-License-Identifier: LGPL-2.1-or-later
   
     <a class="method" href="method.FakeCamera.read_register.html">read_register</a>
   
+    <a class="method" href="method.FakeCamera.resync_timestamp.html">resync_timestamp</a>
+  
     <a class="method" href="method.FakeCamera.set_control_channel_privilege.html">set_control_channel_privilege</a>
   
     <a class="method" href="method.FakeCamera.set_fill_pattern.html">set_fill_pattern</a>
   
     <a class="method" href="method.FakeCamera.set_inet_address.html">set_inet_address</a>
+  
+    <a class="method" href="method.FakeCamera.set_timestamp_clock.html">set_timestamp_clock</a>
   
     <a class="method" href="method.FakeCamera.set_trigger_frequency.html">set_trigger_frequency</a>
   
@@ -466,6 +470,18 @@ methods for the implementation&nbsp;of <code>ArvFakeDevice</code> and <code>ArvF
         </div>
       
         <div class="">
+          <h6><a href="method.FakeCamera.resync_timestamp.html">arv_fake_camera_resync_timestamp</a></h6>
+          <div class="docblock">
+            <p>Simulate a synchronization of the device clock (e.g. a <span class="caps">PTP</span> step): the drift
+accumulated so far is dropped, the device clock is back at the host clock
+plus the offset and keeps drifting from now&nbsp;on.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available">since: 0.8.38</span></p>
+          </div>
+        </div>
+      
+        <div class="">
           <h6><a href="method.FakeCamera.set_control_channel_privilege.html">arv_fake_camera_set_control_channel_privilege</a></h6>
           <div class="docblock">
             No description available.
@@ -492,6 +508,19 @@ methods for the implementation&nbsp;of <code>ArvFakeDevice</code> and <code>ArvF
           </div>
           <div class="docblock">
             <p></p>
+          </div>
+        </div>
+      
+        <div class="">
+          <h6><a href="method.FakeCamera.set_timestamp_clock.html">arv_fake_camera_set_timestamp_clock</a></h6>
+          <div class="docblock">
+            <p>Simulate the device clock that timestamps the&nbsp;frames: <code>clock</code> plus <code>offset_ns</code>,
+drifting&nbsp;by <code>drift_ppm</code> from now on. The default is the host monotonic time,
+no offset and no drift. The system timestamp of the buffers stays the host
+monotonic time. A device timestamp below zero is clamped to&nbsp;0.</p>
+          </div>
+          <div class="docblock">
+            <p><span class="emblem available">since: 0.8.38</span></p>
           </div>
         </div>
       
