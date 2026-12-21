@@ -220,6 +220,30 @@ caps_string_test (void)
         }
 }
 
+static void
+caps_from_available_test (void)
+{
+        gint64 ycbcr[] = { ARV_PIXEL_FORMAT_YCBCR_422_8_PACKED };
+        gint64 custom[] = { ARV_PIXEL_FORMAT_MONO_8, ARV_PIXEL_FORMAT_CUSTOM_YUV_422_YUYV_PACKED };
+        gint64 mono[] = { ARV_PIXEL_FORMAT_MONO_8 };
+
+        g_assert_cmpint (arv_pixel_format_from_gst_caps ("video/x-raw", "YUY2", 0, 0), ==,
+                         ARV_PIXEL_FORMAT_YUV_422_YUYV_PACKED);
+        g_assert_cmpint (arv_pixel_format_from_gst_caps_full ("video/x-raw", "YUY2", 0, 0, NULL, 0), ==,
+                         ARV_PIXEL_FORMAT_YUV_422_YUYV_PACKED);
+        g_assert_cmpint (arv_pixel_format_from_gst_caps_full ("video/x-raw", "YUY2", 0, 0,
+                                                              ycbcr, G_N_ELEMENTS (ycbcr)), ==,
+                         ARV_PIXEL_FORMAT_YCBCR_422_8_PACKED);
+        g_assert_cmpint (arv_pixel_format_from_gst_caps_full ("video/x-raw", "YUY2", 0, 0,
+                                                              custom, G_N_ELEMENTS (custom)), ==,
+                         ARV_PIXEL_FORMAT_CUSTOM_YUV_422_YUYV_PACKED);
+        g_assert_cmpint (arv_pixel_format_from_gst_caps_full ("video/x-raw", "YUY2", 0, 0,
+                                                              mono, G_N_ELEMENTS (mono)), ==, 0);
+        g_assert_cmpint (arv_pixel_format_from_gst_caps_full ("video/x-raw", "GRAY8", 0, 0,
+                                                              mono, G_N_ELEMENTS (mono)), ==,
+                         ARV_PIXEL_FORMAT_MONO_8);
+}
+
 struct {
 	const char *glob_pattern;
 	const char *pattern;
@@ -439,6 +463,7 @@ main (int argc, char *argv[])
 	g_test_add_func ("/str/arv-str-parse-double-list", arv_str_parse_double_list_test);
 	g_test_add_func ("/misc/arv-vendor-alias-lookup", arv_vendor_alias_lookup_test);
 	g_test_add_func ("/gstreamer/caps-string", caps_string_test);
+	g_test_add_func ("/gstreamer/caps-from-available", caps_from_available_test);
 	g_test_add_func ("/misc/globs", glob_test);
 	g_test_add_func ("/misc/matches", match_test);
 	g_test_add_func ("/gvcp/force-ip-packet", gvcp_force_ip_packet_test);

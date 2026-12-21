@@ -485,19 +485,17 @@ _submit_transfer (ArvUvStreamBufferContext* ctx, struct libusb_transfer* transfe
 			return;
 
 		case LIBUSB_ERROR_IO:
-                        /*
-                         * arv_debug_stream_thread ("libusb_submit_transfer failed (%d)", status);
-                         *
-                         * The kernel USB memory buffer limit has been reached (default 16MBytes)
-                         *
-                         * In order to allow more memory to be used for submitted buffers, increase usbfs_memory_mb:
-                         * sudo modprobe usbcore usbfs_memory_mb=1000
-                        */
+			arv_warning_stream_thread ("USB transfer submission failed (%s)\n"
+                                                   "Kernel USB memory buffer limit has been reached\n"
+                                                   "Increase with `echo 1000 | sudo tee "
+                                                   "/sys/module/usbcore/parameters/usbfs_memory_mb`",
+                                                   libusb_error_name (status));
 			arv_uv_stream_buffer_context_wait_transfer_completed (ctx, ARV_UV_STREAM_TRANSFER_WAIT_TIMEOUT_MS);
 			break;
 
 		default:
-			arv_warning_stream_thread ("libusb_submit_transfer failed (%d)", status);
+			arv_warning_stream_thread ("USB transfer submission failed (%s)",
+                                                   libusb_error_name (status));
 			return;
 		}
 	}

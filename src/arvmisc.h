@@ -42,6 +42,10 @@ ARV_API const char *		arv_pixel_format_to_gst_caps_string_full        (ArvPixelF
                                                                                  const char *model_name);
 ARV_API ArvPixelFormat		arv_pixel_format_from_gst_caps			(const char *name, const char *format,
                                                                                  int bpp, int depth);
+ARV_API ArvPixelFormat		arv_pixel_format_from_gst_caps_full		(const char *name, const char *format,
+                                                                                 int bpp, int depth,
+                                                                                 const gint64 *available_pixel_formats,
+                                                                                 guint n_available_pixel_formats);
 ARV_API const char *		arv_pixel_format_to_gst_0_10_caps_string	(ArvPixelFormat pixel_format);
 ARV_API ArvPixelFormat		arv_pixel_format_from_gst_0_10_caps		(const char *name, int bpp,
                                                                                  int depth, guint32 fourcc);
