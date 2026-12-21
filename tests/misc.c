@@ -334,6 +334,48 @@ gvcp_force_ip_packet_test (void)
 }
 
 static void
+gvcp_write_memory_cmd_test (void)
+{
+	/* guint64 array, for the alignment of the packet fields */
+	guint64 buffer[3] = {0};
+	ArvGvcpPacket *packet = (ArvGvcpPacket *) buffer;
+	const size_t packet_size = sizeof (ArvGvcpPacket) + sizeof (guint32) + 8;
+	guint32 address;
+	guint32 size;
+
+	packet->header.packet_type = ARV_GVCP_PACKET_TYPE_CMD;
+	packet->header.packet_flags = ARV_GVCP_CMD_PACKET_FLAGS_ACK_REQUIRED;
+	packet->header.command = g_htons (ARV_GVCP_COMMAND_WRITE_MEMORY_CMD);
+	packet->header.size = g_htons (sizeof (guint32) + 8);
+	packet->header.id = g_htons (1);
+	*((guint32 *) &packet->data[0]) = g_htonl (0x1000);
+	memset (&packet->data[sizeof (guint32)], 0xaa, 8);
+
+	arv_gvcp_packet_get_write_memory_cmd_infos (packet, packet_size, &address, &size);
+	g_assert_cmpuint (address, ==, 0x1000);
+	g_assert_cmpuint (size, ==, 8);
+
+	/* Announced size larger than the received packet: clamped to the actual payload */
+	packet->header.size = g_htons (0xffff);
+	arv_gvcp_packet_get_write_memory_cmd_infos (packet, packet_size, &address, &size);
+	g_assert_cmpuint (address, ==, 0x1000);
+	g_assert_cmpuint (size, ==, packet_size - sizeof (ArvGvcpPacket) - sizeof (guint32));
+
+	/* Truncated payloads: no size underflow */
+	packet->header.size = g_htons (0);
+	arv_gvcp_packet_get_write_memory_cmd_infos (packet, packet_size, &address, &size);
+	g_assert_cmpuint (size, ==, 0);
+	packet->header.size = g_htons (2);
+	arv_gvcp_packet_get_write_memory_cmd_infos (packet, packet_size, &address, &size);
+	g_assert_cmpuint (size, ==, 0);
+
+	/* Packet too short to hold the address field */
+	arv_gvcp_packet_get_write_memory_cmd_infos (packet, sizeof (ArvGvcpPacket), &address, &size);
+	g_assert_cmpuint (address, ==, 0);
+	g_assert_cmpuint (size, ==, 0);
+}
+
+static void
 gvcp_event_packet_test (void)
 {
 	const guint8 payload[] = {0xde, 0xad, 0xbe, 0xef};
@@ -467,6 +509,7 @@ main (int argc, char *argv[])
 	g_test_add_func ("/misc/globs", glob_test);
 	g_test_add_func ("/misc/matches", match_test);
 	g_test_add_func ("/gvcp/force-ip-packet", gvcp_force_ip_packet_test);
+	g_test_add_func ("/gvcp/write-memory-cmd", gvcp_write_memory_cmd_test);
 	g_test_add_func ("/misc/event", event_test);
 	g_test_add_func ("/gvcp/event-packet", gvcp_event_packet_test);
 

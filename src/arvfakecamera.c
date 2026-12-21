@@ -142,12 +142,12 @@ gboolean
 arv_fake_camera_write_memory (ArvFakeCamera *camera, guint32 address, guint32 size, const void *buffer)
 {
 	g_return_val_if_fail (ARV_IS_FAKE_CAMERA (camera), FALSE);
-	g_return_val_if_fail (address + size < ARV_FAKE_CAMERA_MEMORY_SIZE + camera->priv->genicam_xml_size, FALSE);
+	g_return_val_if_fail ((guint64) address + size < ARV_FAKE_CAMERA_MEMORY_SIZE + camera->priv->genicam_xml_size, FALSE);
 	g_return_val_if_fail (buffer != NULL, FALSE);
 	g_return_val_if_fail (size > 0, FALSE);
 
 	/* genicam_data are read only */
-	if (address + size > ARV_FAKE_CAMERA_MEMORY_SIZE)
+	if ((guint64) address + size > ARV_FAKE_CAMERA_MEMORY_SIZE)
 		return FALSE;
 
 	memcpy (((char *) camera->priv->memory) + address, buffer, size);

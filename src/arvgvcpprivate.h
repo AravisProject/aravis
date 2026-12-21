@@ -504,6 +504,8 @@ static inline void
 arv_gvcp_packet_get_write_memory_cmd_infos (const ArvGvcpPacket *packet, size_t packet_size,
                                             guint32 *address, guint32 *size)
 {
+	size_t payload_size;
+
 	if G_UNLIKELY(packet == NULL || packet_size < sizeof (ArvGvcpPacket) + sizeof (guint32)) {
 		if (address != NULL)
 			*address = 0;
@@ -512,10 +514,18 @@ arv_gvcp_packet_get_write_memory_cmd_infos (const ArvGvcpPacket *packet, size_t 
 		return;
 	}
 
+	/* Clamp the announced payload size to the actually received one, and reject truncated
+	 * payloads, so a malformed packet cannot report more data than it contains */
+	payload_size = MIN (g_ntohs (packet->header.size), packet_size - sizeof (ArvGvcpPacket));
+	if (payload_size < sizeof (guint32))
+		payload_size = 0;
+	else
+		payload_size -= sizeof (guint32);
+
 	if (address != NULL)
 		*address = g_ntohl (*((guint32 *) ((char *) packet + sizeof (ArvGvcpPacket))));
 	if (size != NULL)
-		*size = g_ntohs (packet->header.size) - sizeof (guint32);
+		*size = payload_size;
 }
 
 static inline size_t
