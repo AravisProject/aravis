@@ -71,6 +71,7 @@ typedef struct {
         GCond thread_started_cond;
 
 	ArvUvDevice *uv_device;
+        guint stream_channel_id;
 	ArvStreamCallback callback;
 	void *callback_data;
 
@@ -97,6 +98,7 @@ typedef struct {
 typedef struct {
 	GThread *thread;
 	ArvUvStreamThreadData *thread_data;
+        guint stream_channel_id;
 	ArvUvUsbMode usb_mode;
         guint64 maximum_transfer_size;
 
@@ -315,6 +317,7 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
 {
 	ArvUvStreamBufferContext *ctx = transfer->user_data;
 	ArvUvspPacket *packet = (ArvUvspPacket*)transfer->buffer;
+	guint16 trailer_status;
 
         if (ctx->buffer != NULL) {
                 if (ctx->is_aborting) {
@@ -327,6 +330,14 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
 
                                         if (arv_uvsp_packet_get_packet_type (packet) != ARV_UVSP_PACKET_TYPE_TRAILER) {
                                                 arv_warning_stream_thread ("Unexpected packet type (was expecting trailer packet)");
+                                                ctx->buffer->priv->status = ARV_BUFFER_STATUS_MISSING_PACKETS;
+                                                break;
+                                        }
+
+                                        /* A device that provided an incorrect or broken payload signals this in the trailer status. */
+                                        trailer_status = GUINT16_FROM_LE (((ArvUvspTrailer *) packet)->infos.status);
+                                        if (trailer_status != 0) {
+                                                arv_warning_stream_thread ("Trailer status 0x%04x", trailer_status);
                                                 ctx->buffer->priv->status = ARV_BUFFER_STATUS_MISSING_PACKETS;
                                                 break;
                                         }
@@ -397,7 +408,7 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
 	ctx->leader_buffer = g_malloc (thread_data->leader_size);
 	ctx->leader_transfer = libusb_alloc_transfer (0);
 	arv_uv_device_fill_bulk_transfer (ctx->leader_transfer, thread_data->uv_device,
-		ARV_UV_ENDPOINT_DATA, LIBUSB_ENDPOINT_IN,
+		ARV_UV_ENDPOINT_DATA, thread_data->stream_channel_id, LIBUSB_ENDPOINT_IN,
 		ctx->leader_buffer, thread_data->leader_size,
 		arv_uv_stream_leader_cb, ctx,
 		0);
@@ -411,7 +422,7 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
 		ctx->payload_transfers[i] = libusb_alloc_transfer(0);
 
 		arv_uv_device_fill_bulk_transfer (ctx->payload_transfers[i], thread_data->uv_device,
-			ARV_UV_ENDPOINT_DATA, LIBUSB_ENDPOINT_IN,
+			ARV_UV_ENDPOINT_DATA, thread_data->stream_channel_id, LIBUSB_ENDPOINT_IN,
 			buffer->priv->data + offset, size,
 			arv_uv_stream_payload_cb, ctx,
 			0);
@@ -422,7 +433,7 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
 	ctx->trailer_buffer = g_malloc (thread_data->trailer_size);
 	ctx->trailer_transfer = libusb_alloc_transfer (0);
 	arv_uv_device_fill_bulk_transfer (ctx->trailer_transfer, thread_data->uv_device,
-		ARV_UV_ENDPOINT_DATA, LIBUSB_ENDPOINT_IN,
+		ARV_UV_ENDPOINT_DATA, thread_data->stream_channel_id, LIBUSB_ENDPOINT_IN,
 		ctx->trailer_buffer, thread_data->trailer_size,
 		arv_uv_stream_trailer_cb, ctx,
 		0);
@@ -704,7 +715,8 @@ arv_uv_stream_thread_sync (void *data)
 			packet = incoming_buffer;
 
 		arv_debug_sp ("Asking for %" G_GSIZE_FORMAT " bytes", size);
-		arv_uv_device_bulk_transfer (thread_data->uv_device,  ARV_UV_ENDPOINT_DATA, LIBUSB_ENDPOINT_IN,
+		arv_uv_device_bulk_transfer (thread_data->uv_device, ARV_UV_ENDPOINT_DATA,
+					     thread_data->stream_channel_id, LIBUSB_ENDPOINT_IN,
 					     packet, size, &transferred, 0, &error);
 
 		if (error != NULL) {
@@ -877,7 +889,6 @@ arv_uv_stream_start_acquisition (ArvStream *stream, GError **error)
 	ArvUvStreamThreadData *thread_data;
 	ArvDevice *device;
         GError *local_error = NULL;
-        guint64 sbrm_address;
 	guint32 si_info;
 	guint64 si_req_payload_size;
 	guint32 si_req_leader_size;
@@ -899,11 +910,6 @@ arv_uv_stream_start_acquisition (ArvStream *stream, GError **error)
 
 	device = ARV_DEVICE (thread_data->uv_device);
 
-	arv_device_read_memory (device, ARV_ABRM_SBRM_ADDRESS,
-                                sizeof (guint64), &sbrm_address, NULL);
-	arv_device_read_memory (device, sbrm_address + ARV_SBRM_SIRM_ADDRESS,
-                                sizeof (guint64), &priv->sirm_address, NULL);
-
 	arv_device_read_memory (device, priv->sirm_address + ARV_SIRM_INFO,
                                 sizeof (si_info), &si_info, NULL);
 	arv_device_read_memory (device, priv->sirm_address + ARV_SIRM_REQ_PAYLOAD_SIZE,
@@ -915,6 +921,8 @@ arv_uv_stream_start_acquisition (ArvStream *stream, GError **error)
 
 	alignment = 1 << ((si_info & ARV_SIRM_INFO_ALIGNMENT_MASK) >> ARV_SIRM_INFO_ALIGNMENT_SHIFT);
 
+	arv_info_stream ("STREAM_CHANNEL_ID     = %u", priv->stream_channel_id);
+	arv_info_stream ("SIRM_ADDRESS          = 0x%016" G_GINT64_MODIFIER "x", priv->sirm_address);
 	arv_info_stream ("SIRM_INFO             = 0x%08x", si_info);
 	arv_info_stream ("SIRM_REQ_PAYLOAD_SIZE = 0x%016" G_GINT64_MODIFIER "x", si_req_payload_size);
 	arv_info_stream ("SIRM_REQ_LEADER_SIZE  = 0x%08x", si_req_leader_size);
@@ -994,7 +1002,7 @@ arv_uv_stream_start_acquisition (ArvStream *stream, GError **error)
         thread_data->n_buffer_in_use = 0;
 	thread_data->cancel = FALSE;
 
-        arv_uv_device_reset_stream_endpoint (thread_data->uv_device);
+        arv_uv_device_reset_stream_endpoint (thread_data->uv_device, priv->stream_channel_id);
 
         si_control = ARV_SIRM_CONTROL_STREAM_ENABLE;
         arv_device_write_memory (device, priv->sirm_address + ARV_SIRM_CONTROL, sizeof (si_control), &si_control,
@@ -1067,6 +1075,20 @@ _buffer_data_destroy_func (gpointer data)
         arv_uv_device_usb_mem_free (buffer_data->uv_device, buffer_data->data, buffer_data->allocated_size);
         g_object_unref (buffer_data->uv_device);
         g_free (buffer_data);
+}
+
+static size_t
+arv_uv_stream_get_payload_size (ArvStream *stream)
+{
+	ArvUvStreamPrivate *priv = arv_uv_stream_get_instance_private (ARV_UV_STREAM (stream));
+	guint64 si_req_payload_size;
+
+	if (!arv_device_read_memory (ARV_DEVICE (priv->thread_data->uv_device),
+                                     priv->sirm_address + ARV_SIRM_REQ_PAYLOAD_SIZE,
+                                     sizeof (si_req_payload_size), &si_req_payload_size, NULL))
+		return 0;
+
+	return si_req_payload_size;
 }
 
 static gboolean
@@ -1163,6 +1185,11 @@ arv_uv_stream_constructed (GObject *object)
 
 	priv->thread_data = thread_data;
 
+	priv->stream_channel_id = arv_device_get_current_stream_channel (ARV_DEVICE (thread_data->uv_device), NULL);
+	thread_data->stream_channel_id = priv->stream_channel_id;
+
+	priv->sirm_address = arv_uv_device_get_sirm_address (thread_data->uv_device, priv->stream_channel_id);
+
         arv_stream_declare_info (ARV_STREAM (uv_stream), "n_completed_buffers",
                                  G_TYPE_UINT64, &thread_data->statistics.n_completed_buffers);
         arv_stream_declare_info (ARV_STREAM (uv_stream), "n_failures",
@@ -1255,6 +1282,7 @@ arv_uv_stream_class_init (ArvUvStreamClass *uv_stream_class)
 	stream_class->start_acquisition = arv_uv_stream_start_acquisition;
 	stream_class->stop_acquisition = arv_uv_stream_stop_acquisition;
         stream_class->create_buffers = arv_uv_stream_create_buffers;
+        stream_class->get_payload_size = arv_uv_stream_get_payload_size;
 
          /**
           * ArvUvStream:usb-mode:
