@@ -9,7 +9,7 @@ during the development. The test suite is run using the following commands:
 meson test
 ```
 
-There is a meson test setup for running tests under valgrind memmory checker:
+There is a meson test setup for running tests under valgrind memory checker:
 
 ```sh
 meson test --setup=valgrind
