@@ -169,3 +169,14 @@
 }
 
 
+
+# libxml2
+
+{
+	libxml2_per_thread_global_state
+		Memcheck:Leak
+		fun:calloc
+		obj:*/libxml2.so*
+		fun:xmlDictCreate
+		...
+}
