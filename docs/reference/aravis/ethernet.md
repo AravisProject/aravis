@@ -70,7 +70,7 @@ the stream packet size. [method@Aravis.Camera.gv_set_packet_size] and
 By default, the network adapter of your machine will probably not let you
 receive packet bigger than 1500 bytes, which is the default Maximum Transfer
 Unit (MTU). It means if you want to use big packets, you also have to increase
-the network adapter MTU to a greater walue (8192 bytes being a recommended
+the network adapter MTU to a greater value (8192 bytes being a recommended
 value). The exact procedure to change the MTU depends on the distribution you
 are using. Please refer to the administrator manual of your distribution.
 
@@ -102,7 +102,7 @@ example, the following command gives this capability to the Aravis viewer:
 sudo setcap cap_net_raw+ep arv-viewer
 ```
 
-# Legacy endianess mechanism
+# Legacy endianness mechanism
 
 Some GigEVision devices incorrectly report a Genicam schema version greater or
 equal to 1.1, while implementing the legacy behavior for register access. We
