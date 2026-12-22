@@ -288,6 +288,7 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
 {
 	ArvUvStreamBufferContext *ctx = transfer->user_data;
 	ArvUvspPacket *packet = (ArvUvspPacket*)transfer->buffer;
+	ArvBuffer *buffer;
 
         if (ctx->buffer != NULL) {
                 if (ctx->is_aborting) {
@@ -334,13 +335,15 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
                         }
                 }
 
-                arv_stream_push_output_buffer (ctx->stream, ctx->buffer);
+                buffer = ctx->buffer;
+                ctx->buffer = NULL;
+                g_atomic_int_dec_and_test (ctx->n_buffer_in_use);
+
+                arv_stream_push_output_buffer (ctx->stream, buffer);
                 if (ctx->callback != NULL)
                         ctx->callback (ctx->callback_data,
                                        ARV_STREAM_CALLBACK_TYPE_BUFFER_DONE,
-                                       ctx->buffer);
-                g_atomic_int_dec_and_test(ctx->n_buffer_in_use);
-                ctx->buffer = NULL;
+                                       buffer);
         }
 
 	g_atomic_int_dec_and_test( &ctx->num_submitted );
