@@ -959,18 +959,40 @@ arv_uv_stream_start_thread (ArvStream *stream)
 }
 
 static void
+arv_uv_stream_disable_stream_interface (ArvUvStreamPrivate *priv)
+{
+	guint32 si_control;
+        GError *error = NULL;
+
+	si_control = 0x0;
+	arv_device_write_memory (ARV_DEVICE (priv->thread_data->uv_device),
+				 priv->sirm_address + ARV_SIRM_CONTROL, sizeof (si_control), &si_control, &error);
+        if (error != NULL) {
+                arv_warning_stream ("Failed to disable stream (%s)",
+                                    error->message);
+                g_clear_error(&error);
+        }
+}
+
+static void
 arv_uv_stream_stop_thread (ArvStream *stream)
 {
 	ArvUvStream *uv_stream = ARV_UV_STREAM (stream);
 	ArvUvStreamPrivate *priv = arv_uv_stream_get_instance_private (uv_stream);
-	ArvUvStreamThreadData *thread_data;
-	guint32 si_control;
-        GError *error = NULL;
+	gboolean disable_first;
 
 	g_return_if_fail (priv->thread != NULL);
 	g_return_if_fail (priv->thread_data != NULL);
 
-	thread_data = priv->thread_data;
+	/* In asynchronous mode, disable the stream interface before the transfers are cancelled. Otherwise the device
+	 * can keep part of a frame, and the asynchronous stream thread, which expects leader, payload and trailer in
+	 * fixed transfers, never resynchronizes: after the next start, every buffer completes with missing packets.
+	 * The synchronous thread resynchronizes on the next leader, but it only sees the cancel flag between transfers:
+	 * with the stream disabled first, its pending transfer would have to time out, delaying every stop. */
+	disable_first = priv->usb_mode == ARV_UV_USB_MODE_ASYNC;
+
+	if (disable_first)
+		arv_uv_stream_disable_stream_interface (priv);
 
 	g_atomic_int_set (&priv->thread_data->cancel, TRUE);
 	g_cond_broadcast (&priv->thread_data->stream_event);
@@ -978,14 +1000,8 @@ arv_uv_stream_stop_thread (ArvStream *stream)
 
 	priv->thread = NULL;
 
-	si_control = 0x0;
-	arv_device_write_memory (ARV_DEVICE (thread_data->uv_device),
-				 priv->sirm_address + ARV_SIRM_CONTROL, sizeof (si_control), &si_control, &error);
-        if (error != NULL) {
-                arv_warning_stream ("Failed to disable stream (%s)",
-                                    error->message);
-                g_clear_error(&error);
-        }
+	if (!disable_first)
+		arv_uv_stream_disable_stream_interface (priv);
 }
 
 /**
