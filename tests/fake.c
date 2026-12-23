@@ -762,15 +762,31 @@ camera_trigger_selector_test (void)
 	arv_camera_clear_triggers (camera, &error);
 	g_assert (error == NULL);
 	g_assert (arv_gc_invalidator_has_changed (ARV_GC_INVALIDATOR_NODE (invalidator)));
-	arv_camera_set_string (camera, "TriggerSelector", "FrameStart", &error);
+	/* TriggerSelector should be left on FrameStart */
+	string = arv_camera_get_string (camera, "TriggerSelector", &error);
 	g_assert (error == NULL);
+	g_assert_cmpstr (string, ==, "FrameStart");
 	string = arv_camera_get_string (camera, "TriggerMode", &error);
 	g_assert (error == NULL);
 	g_assert_cmpstr (string, ==, "Off");
 
+	arv_camera_set_string (camera, "TriggerSelector", "AcquisitionStart", &error);
+	g_assert (error == NULL);
 	arv_camera_clear_triggers (camera, &error);
 	g_assert (error == NULL);
 	g_assert (!arv_gc_invalidator_has_changed (ARV_GC_INVALIDATOR_NODE (invalidator)));
+	string = arv_camera_get_string (camera, "TriggerSelector", &error);
+	g_assert (error == NULL);
+	g_assert_cmpstr (string, ==, "AcquisitionStart");
+
+	/* arv_camera_set_frame_rate disables all the triggers, and should not change TriggerSelector either */
+	arv_camera_set_string (camera, "TriggerSelector", "FrameStart", &error);
+	g_assert (error == NULL);
+	arv_camera_set_frame_rate (camera, 10.0, &error);
+	g_assert (error == NULL);
+	string = arv_camera_get_string (camera, "TriggerSelector", &error);
+	g_assert (error == NULL);
+	g_assert_cmpstr (string, ==, "FrameStart");
 
 	g_object_unref (camera);
 }

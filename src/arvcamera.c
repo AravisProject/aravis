@@ -1674,7 +1674,7 @@ arv_camera_dup_available_triggers (ArvCamera *camera, guint *n_triggers, GError 
  * @camera: a #ArvCamera
  * @error: a #GError placeholder, %NULL to ignore
  *
- * Disables all triggers.
+ * Disables all triggers. The value of the "TriggerSelector" feature is not changed.
  *
  * Since: 0.8.0
  */
@@ -1690,8 +1690,11 @@ arv_camera_clear_triggers (ArvCamera* camera, GError **error)
 
         if (arv_camera_is_feature_available(camera, "TriggerSelector", &local_error)) {
                 const char **triggers;
+                char *selector;
                 guint n_triggers;
                 unsigned i;
+
+                selector = arv_camera_dup_string (camera, "TriggerSelector", NULL);
                 triggers = arv_camera_dup_available_triggers (camera, &n_triggers, &local_error);
                 for (i = 0; i < n_triggers && local_error == NULL; i++) {
                         arv_camera_set_string_if_different (camera, "TriggerSelector", triggers[i], &local_error);
@@ -1699,6 +1702,12 @@ arv_camera_clear_triggers (ArvCamera* camera, GError **error)
                                 arv_camera_set_string_if_different (camera, "TriggerMode", "Off", &local_error);
                 }
 
+                /* Restore the selector, even if a trigger could not be disabled */
+                if (selector != NULL)
+                        arv_camera_set_string_if_different (camera, "TriggerSelector", selector,
+                                                            local_error == NULL ? &local_error : NULL);
+
+                g_free (selector);
                 g_free (triggers);
         } else
                 arv_camera_set_string_if_different (camera, "TriggerMode", "Off", &local_error);
