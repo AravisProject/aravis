@@ -849,6 +849,7 @@ arv_uv_stream_start_thread (ArvStream *stream)
 	guint32 si_control;
 	guint32 alignment;
 	guint32 aligned_maximum_transfer_size;
+	guint32 aligned_payload_size;
 
 	g_return_if_fail (priv->thread == NULL);
 	g_return_if_fail (priv->thread_data != NULL);
@@ -896,9 +897,12 @@ arv_uv_stream_start_thread (ArvStream *stream)
 		si_trailer_size = align (si_req_trailer_size, alignment);
 	}
 
-	si_payload_size = MIN(si_req_payload_size , aligned_maximum_transfer_size);
-	si_payload_count=  si_req_payload_size / si_payload_size;
-	si_transfer1_size = align(si_req_payload_size % si_payload_size, alignment);
+	/* All transfer sizes must be a multiple of the device alignment, including SI_PAYLOAD_SIZE when the whole payload
+	 * fits in a single transfer. The device still sends the unaligned number of bytes, see expected_size below. */
+	aligned_payload_size = align (si_req_payload_size, alignment);
+	si_payload_size = MIN (aligned_payload_size, aligned_maximum_transfer_size);
+	si_payload_count = aligned_payload_size / si_payload_size;
+	si_transfer1_size = aligned_payload_size % si_payload_size;
 	si_transfer2_size = 0;
 
 	arv_device_write_memory (device, priv->sirm_address + ARV_SIRM_MAX_LEADER_SIZE,
