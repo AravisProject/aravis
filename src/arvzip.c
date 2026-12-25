@@ -38,6 +38,7 @@
 struct _ArvZipFile {
         char *name;
 
+        guint16 compression_method;
         size_t compressed_size;
         size_t uncompressed_size;
         ptrdiff_t offset;
@@ -92,6 +93,7 @@ arv_zip_build_file_list (ArvZip *zip)
 		}
 
 		zip_file = g_new0 (ArvZipFile, 1);
+                zip_file->compression_method = ARV_GUINT16_FROM_LE_PTR (ptr, 10);
                 zip_file->compressed_size = ARV_GUINT32_FROM_LE_PTR (ptr, 20);
                 zip_file->uncompressed_size = ARV_GUINT32_FROM_LE_PTR (ptr, 24);
                 zip_file->offset = ARV_GUINT32_FROM_LE_PTR (ptr, 42);
@@ -251,7 +253,8 @@ arv_zip_get_file (ArvZip *zip, const char *name, size_t *size)
 	if (output_buffer == NULL)
 		return NULL;
 
-        if (zip_file->compressed_size < zip_file->uncompressed_size) {
+        /* Compression method 0 is stored, the sizes do not tell whether the data are deflated */
+        if (zip_file->compression_method != 0) {
                 z_stream zs;
                 zs.zalloc = NULL;
                 zs.zfree = NULL;
