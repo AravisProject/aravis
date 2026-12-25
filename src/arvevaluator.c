@@ -533,6 +533,35 @@ arv_get_next_token (char **expression, gboolean previous_token_was_operand, gboo
 	return token;
 }
 
+/* A constant is a single number, its sign is part of the value */
+
+static ArvEvaluatorToken *
+arv_get_constant_token (const char *constant)
+{
+	ArvEvaluatorToken *token;
+	ArvEvaluatorTokenId sign;
+	char *expression = (char *) constant;
+
+	token = arv_get_next_token (&expression, FALSE, FALSE);
+	if (token == NULL ||
+	    (token->token_id != ARV_EVALUATOR_TOKEN_MINUS &&
+	     token->token_id != ARV_EVALUATOR_TOKEN_PLUS))
+		return token;
+
+	sign = token->token_id;
+	arv_evaluator_token_free (token);
+
+	token = arv_get_next_token (&expression, FALSE, FALSE);
+	if (token != NULL && sign == ARV_EVALUATOR_TOKEN_MINUS) {
+		if (token->token_id == ARV_EVALUATOR_TOKEN_CONSTANT_INT64)
+			token->data.v_int64 = -token->data.v_int64;
+		else if (token->token_id == ARV_EVALUATOR_TOKEN_CONSTANT_DOUBLE)
+			token->data.v_double = -token->data.v_double;
+	}
+
+	return token;
+}
+
 static double
 round_with_precision (double x, gint64 precision)
 {
@@ -1033,9 +1062,11 @@ parse_to_stacks (ArvEvaluator *evaluator, char *expression, ArvEvaluatorParserSt
 
 					if (constant != NULL) {
 						arv_evaluator_token_free (token);
-						token = arv_get_next_token ((char **) &constant, FALSE, FALSE);
-						if (token != NULL)
+						token = arv_get_constant_token (constant);
+						if (token != NULL) {
+							token->parenthesis_level = current_parenthesis_level;
 							state->token_stack = g_slist_prepend (state->token_stack, token);
+						}
 					} else {
 						status = ARV_EVALUATOR_STATUS_UNKNOWN_CONSTANT;
 						goto CLEANUP;
