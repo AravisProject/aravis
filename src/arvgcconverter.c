@@ -440,6 +440,7 @@ arv_gc_converter_update_to_variables (ArvGcConverter *gc_converter, GError **err
 	GError *local_error = NULL;
 	GSList *iter;
 	const char *expression;
+	double to_value;
 
 	if (priv->formula_to_node != NULL)
 		expression = arv_gc_property_node_get_string (priv->formula_to_node, &local_error);
@@ -519,19 +520,22 @@ arv_gc_converter_update_to_variables (ArvGcConverter *gc_converter, GError **err
 	if (priv->value != NULL) {
 		node = arv_gc_property_node_get_linked_node (priv->value);
 
+		/* Don't write anything if the formula can't be evaluated */
+		to_value = arv_evaluator_evaluate_as_double (priv->formula_to, &local_error);
+		if (local_error != NULL) {
+			g_propagate_error (error, local_error);
+			return;
+		}
+
 		if (ARV_IS_GC_INTEGER (node)) {
-			arv_gc_integer_set_value (ARV_GC_INTEGER (node),
-						  arv_evaluator_evaluate_as_double (priv->formula_to, NULL),
-						  &local_error);
+			arv_gc_integer_set_value (ARV_GC_INTEGER (node), to_value, &local_error);
 
 			if (local_error != NULL) {
 				g_propagate_error (error, local_error);
 				return;
 			}
 		} else if (ARV_IS_GC_FLOAT (node)) {
-			arv_gc_float_set_value (ARV_GC_FLOAT (node),
-						arv_evaluator_evaluate_as_double (priv->formula_to, NULL),
-						&local_error);
+			arv_gc_float_set_value (ARV_GC_FLOAT (node), to_value, &local_error);
 
 			if (local_error != NULL) {
 				g_propagate_error (error, local_error);

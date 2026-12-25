@@ -231,6 +231,7 @@ arv_gc_swiss_knife_get_integer_value (ArvGcSwissKnife *self, GError **error)
 {
 	ArvGcSwissKnifePrivate *priv = arv_gc_swiss_knife_get_instance_private (self);
 	GError *local_error = NULL;
+	gint64 value;
 
 	g_return_val_if_fail (ARV_IS_GC_SWISS_KNIFE (self), 0);
 
@@ -242,7 +243,13 @@ arv_gc_swiss_knife_get_integer_value (ArvGcSwissKnife *self, GError **error)
                 return 0;
         }
 
-	return arv_evaluator_evaluate_as_int64 (priv->formula, NULL);
+	value = arv_evaluator_evaluate_as_int64 (priv->formula, &local_error);
+
+	if (local_error != NULL)
+		g_propagate_prefixed_error (error, local_error, "[%s] ",
+					    arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (self)));
+
+	return value;
 }
 
 double
@@ -250,6 +257,7 @@ arv_gc_swiss_knife_get_float_value (ArvGcSwissKnife *self, GError **error)
 {
 	ArvGcSwissKnifePrivate *priv = arv_gc_swiss_knife_get_instance_private (self);
 	GError *local_error = NULL;
+	double value;
 
 	g_return_val_if_fail (ARV_IS_GC_SWISS_KNIFE (self), 0.0);
 
@@ -261,7 +269,13 @@ arv_gc_swiss_knife_get_float_value (ArvGcSwissKnife *self, GError **error)
 		return 0.0;
 	}
 
-	return arv_evaluator_evaluate_as_double (priv->formula, NULL);
+	value = arv_evaluator_evaluate_as_double (priv->formula, &local_error);
+
+	if (local_error != NULL)
+		g_propagate_prefixed_error (error, local_error, "[%s] ",
+					    arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (self)));
+
+	return value;
 }
 
 ArvGcRepresentation

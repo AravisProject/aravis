@@ -660,6 +660,25 @@ converter_test (void)
 	v_int64 = arv_gc_integer_get_value (ARV_GC_INTEGER (node), NULL);
 	g_assert_cmpint (v_int64, ==, 1000);
 
+	node = arv_gc_get_node (genicam, "ConverterValue");
+	arv_gc_integer_set_value (ARV_GC_INTEGER (node), 42, NULL);
+
+	node = arv_gc_get_node (genicam, "BrokenConverter");
+	g_assert (ARV_IS_GC_CONVERTER (node));
+	arv_gc_float_set_value (ARV_GC_FLOAT (node), 10.0, &error);
+	g_assert_nonnull (error);
+	g_clear_error (&error);
+
+	node = arv_gc_get_node (genicam, "ConverterValue");
+	v_int64 = arv_gc_integer_get_value (ARV_GC_INTEGER (node), NULL);
+	g_assert_cmpint (v_int64, ==, 42);
+
+	node = arv_gc_get_node (genicam, "IntSwissKnifeBroken");
+	g_assert (ARV_IS_GC_SWISS_KNIFE (node));
+	arv_gc_integer_get_value (ARV_GC_INTEGER (node), &error);
+	g_assert_nonnull (error);
+	g_clear_error (&error);
+
 	g_object_unref (device);
 }
 

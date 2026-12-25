@@ -423,6 +423,16 @@
     <pValue>ConverterValue</pValue>
   </Converter>
 
+  <Converter Name="BrokenConverter">
+    <FormulaTo>FROM +</FormulaTo>
+    <FormulaFrom>TO</FormulaFrom>
+    <pValue>ConverterValue</pValue>
+  </Converter>
+
+  <IntSwissKnife Name="IntSwissKnifeBroken">
+    <Formula>1 +</Formula>
+  </IntSwissKnife>
+
   <IntConverter Name="IntConverter">
     <FormulaTo> 10 * FROM</FormulaTo>
     <FormulaFrom> 0.1 * TO</FormulaFrom>
