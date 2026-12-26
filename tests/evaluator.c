@@ -280,6 +280,34 @@ constant_test (void)
 }
 
 static void
+signed_constant_test (void)
+{
+	ArvEvaluator *evaluator;
+	GError *error = NULL;
+
+	evaluator = arv_evaluator_new ("10 + OFFSET");
+
+	arv_evaluator_set_constant (evaluator, "OFFSET", "-5");
+	g_assert_cmpint (arv_evaluator_evaluate_as_int64 (evaluator, &error), ==, 5);
+	g_assert_no_error (error);
+
+	arv_evaluator_set_constant (evaluator, "OFFSET", "-0.5");
+	g_assert_cmpfloat (arv_evaluator_evaluate_as_double (evaluator, &error), ==, 9.5);
+	g_assert_no_error (error);
+
+	arv_evaluator_set_constant (evaluator, "OFFSET", "+5");
+	g_assert_cmpint (arv_evaluator_evaluate_as_int64 (evaluator, &error), ==, 15);
+	g_assert_no_error (error);
+
+	arv_evaluator_set_expression (evaluator, "1 + (round (2.25, DIGITS))");
+	arv_evaluator_set_constant (evaluator, "DIGITS", "1");
+	g_assert_cmpfloat_with_epsilon (arv_evaluator_evaluate_as_double (evaluator, &error), 3.3, 1e-9);
+	g_assert_no_error (error);
+
+	g_object_unref (evaluator);
+}
+
+static void
 empty_test (void)
 {
 	ArvEvaluator *evaluator;
@@ -353,6 +381,7 @@ main (int argc, char *argv[])
 	g_test_add_func ("/evaluator/int64-variable", set_int64_variable_test);
 	g_test_add_func ("/evaluator/sub-expression", sub_expression_test);
 	g_test_add_func ("/evaluator/constant", constant_test);
+	g_test_add_func ("/evaluator/signed-constant", signed_constant_test);
 	g_test_add_func ("/evaluator/empty", empty_test);
 	g_test_add_func ("/evaluator/error", error_test);
 
