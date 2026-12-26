@@ -128,6 +128,10 @@ typedef struct {
 
 	guint8 *leader_buffer, *trailer_buffer;
 
+	/* Memory the payload transfers point to, see arv_uv_stream_buffer_context_set_buffer () */
+	unsigned char *payload_data;
+	size_t payload_data_size;
+
 	int num_payload_transfers;
 	struct libusb_transfer *leader_transfer, *trailer_transfer, **payload_transfers;
 
@@ -286,6 +290,8 @@ static void LIBUSB_CALL
 arv_uv_stream_payload_cb (struct libusb_transfer *transfer)
 {
 	ArvUvStreamBufferContext *ctx = transfer->user_data;
+	/* Once num_submitted is decremented, the stream thread can change or free this transfer */
+	int length = transfer->length;
 
         if (ctx->buffer != NULL) {
                 if (ctx->is_aborting) {
@@ -305,8 +311,8 @@ arv_uv_stream_payload_cb (struct libusb_transfer *transfer)
         }
 
 	g_atomic_int_dec_and_test( &ctx->num_submitted );
-	g_atomic_int_add (ctx->total_submitted_bytes, -transfer->length);
-	ctx->statistics->n_transferred_bytes += transfer->length;
+	g_atomic_int_add (ctx->total_submitted_bytes, -length);
+	ctx->statistics->n_transferred_bytes += length;
 	arv_uv_stream_buffer_context_notify_transfer_completed (ctx);
 }
 
@@ -376,12 +382,65 @@ void LIBUSB_CALL arv_uv_stream_trailer_cb (struct libusb_transfer *transfer)
 	arv_uv_stream_buffer_context_notify_transfer_completed (ctx);
 }
 
+/* Makes the payload transfers match the memory of @buffer.
+ *
+ * Contexts are looked up by buffer address. An application may free a buffer it popped, then push a new one which
+ * happens to be allocated at the same address, with its data elsewhere or of another size.
+ *
+ * The payload transfers normally completed before the trailer callback gave the buffer back, but libusb does not
+ * promise the order of the callbacks: wait for the last one before changing the transfers. */
+
+static void
+arv_uv_stream_buffer_context_set_buffer (ArvUvStreamBufferContext *ctx, ArvBuffer *buffer,
+                                         ArvUvStreamThreadData *thread_data)
+{
+        size_t size = buffer->priv->allocated_size;
+        size_t offset = 0;
+        int num_payload_transfers;
+        int i;
+
+        if (ctx->payload_data == buffer->priv->data && ctx->payload_data_size == size)
+                return;
+
+        while (g_atomic_int_get (&ctx->num_submitted) > 0 && !g_atomic_int_get (&thread_data->cancel))
+                arv_uv_stream_buffer_context_wait_transfer_completed (ctx, ARV_UV_STREAM_TRANSFER_WAIT_TIMEOUT_MS);
+
+        /* Cancelled: nothing will be submitted anymore */
+        if (g_atomic_int_get (&ctx->num_submitted) > 0)
+                return;
+
+        /* No payload transfer for an empty buffer: its size minus one would wrap */
+        num_payload_transfers = size > 0 ? (size - 1) / thread_data->payload_size + 1 : 0;
+
+        for (i = num_payload_transfers; i < ctx->num_payload_transfers; i++)
+                libusb_free_transfer (ctx->payload_transfers[i]);
+
+        ctx->payload_transfers = g_renew (struct libusb_transfer *, ctx->payload_transfers, num_payload_transfers);
+
+        for (i = ctx->num_payload_transfers; i < num_payload_transfers; i++)
+                ctx->payload_transfers[i] = libusb_alloc_transfer (0);
+
+        for (i = 0; i < num_payload_transfers; i++) {
+                size_t transfer_size = MIN (thread_data->payload_size, size - offset);
+
+                arv_uv_device_fill_bulk_transfer (ctx->payload_transfers[i], thread_data->uv_device,
+                                                  ARV_UV_ENDPOINT_DATA, LIBUSB_ENDPOINT_IN,
+                                                  buffer->priv->data + offset, transfer_size,
+                                                  arv_uv_stream_payload_cb, ctx,
+                                                  0);
+
+                offset += transfer_size;
+        }
+
+        ctx->num_payload_transfers = num_payload_transfers;
+        ctx->payload_data = buffer->priv->data;
+        ctx->payload_data_size = size;
+}
+
 static ArvUvStreamBufferContext*
-arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thread_data, gint *total_submitted_bytes)
+arv_uv_stream_buffer_context_new (ArvUvStreamThreadData *thread_data, gint *total_submitted_bytes)
 {
 	ArvUvStreamBufferContext* ctx = g_malloc0 (sizeof(ArvUvStreamBufferContext));
-	int i;
-	size_t offset = 0;
 
         ctx = g_new0 (ArvUvStreamBufferContext, 1);
 
@@ -401,25 +460,6 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
 		ctx->leader_buffer, thread_data->leader_size,
 		arv_uv_stream_leader_cb, ctx,
 		0);
-
-	/* No payload transfer for an empty buffer: its size minus one would wrap */
-	ctx->num_payload_transfers = buffer->priv->allocated_size > 0 ?
-		(buffer->priv->allocated_size - 1) / thread_data->payload_size + 1 : 0;
-	ctx->payload_transfers = g_malloc (ctx->num_payload_transfers * sizeof(struct libusb_transfer*));
-
-	for (i = 0; i < ctx->num_payload_transfers; ++i) {
-		size_t size = MIN (thread_data->payload_size, buffer->priv->allocated_size - offset);
-
-		ctx->payload_transfers[i] = libusb_alloc_transfer(0);
-
-		arv_uv_device_fill_bulk_transfer (ctx->payload_transfers[i], thread_data->uv_device,
-			ARV_UV_ENDPOINT_DATA, LIBUSB_ENDPOINT_IN,
-			buffer->priv->data + offset, size,
-			arv_uv_stream_payload_cb, ctx,
-			0);
-
-		offset += size;
-	}
 
 	ctx->trailer_buffer = g_malloc (thread_data->trailer_size);
 	ctx->trailer_transfer = libusb_alloc_transfer (0);
@@ -508,6 +548,8 @@ arv_uv_stream_buffer_context_submit (ArvUvStreamBufferContext* ctx, ArvBuffer *b
 {
 	int i;
 
+        arv_uv_stream_buffer_context_set_buffer (ctx, buffer, thread_data);
+
         if (ctx->callback != NULL)
                 ctx->callback (ctx->callback_data,
                                ARV_STREAM_CALLBACK_TYPE_START_BUFFER,
@@ -595,7 +637,7 @@ arv_uv_stream_thread_async (void *data)
 		if (!ctx) {
 			arv_debug_stream_thread ("Stream buffer context not found for buffer %p, creating...", buffer);
 
-			ctx = arv_uv_stream_buffer_context_new (buffer, thread_data, &total_submitted_bytes);
+			ctx = arv_uv_stream_buffer_context_new (thread_data, &total_submitted_bytes);
 
 			g_hash_table_insert (ctx_lookup, buffer, ctx);
 		}
