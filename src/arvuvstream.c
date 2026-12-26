@@ -402,7 +402,9 @@ arv_uv_stream_buffer_context_new (ArvBuffer *buffer, ArvUvStreamThreadData *thre
 		arv_uv_stream_leader_cb, ctx,
 		0);
 
-	ctx->num_payload_transfers = (buffer->priv->allocated_size - 1) / thread_data->payload_size + 1;
+	/* No payload transfer for an empty buffer: its size minus one would wrap */
+	ctx->num_payload_transfers = buffer->priv->allocated_size > 0 ?
+		(buffer->priv->allocated_size - 1) / thread_data->payload_size + 1 : 0;
 	ctx->payload_transfers = g_malloc (ctx->num_payload_transfers * sizeof(struct libusb_transfer*));
 
 	for (i = 0; i < ctx->num_payload_transfers; ++i) {
