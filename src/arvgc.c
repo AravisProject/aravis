@@ -62,12 +62,44 @@
 #include <arvbuffer.h>
 #include <arvdebugprivate.h>
 #include <arvdomparser.h>
+#include <arvmiscprivate.h>
 #include <string.h>
 #include <stdarg.h>
 #include <stdio.h>
 
 typedef struct {
+	ArvGcNode *owner;
+	gint64 address;
+	gint64 length;
+} ArvGcCacheKey;
+
+static gboolean
+arv_gc_cache_key_equal (gconstpointer v1, gconstpointer v2)
+{
+	const ArvGcCacheKey *key1 = v1;
+	const ArvGcCacheKey *key2 = v2;
+
+	return key1->owner == key2->owner && key1->address == key2->address && key1->length == key2->length;
+}
+
+static guint
+arv_gc_cache_key_hash (gconstpointer v)
+{
+	return g_int64_hash (&((ArvGcCacheKey *) v)->address);
+}
+
+static void
+arv_gc_register_cache_free (gpointer data)
+{
+	ArvGcRegisterCache *cache = data;
+
+	g_free (cache->data);
+	g_free (cache);
+}
+
+typedef struct {
 	GHashTable *nodes;
+	GHashTable *register_caches;
 	ArvDevice *device;
 	ArvBuffer *buffer;
 
@@ -504,6 +536,24 @@ arv_gc_unlock (ArvGc *genicam)
 	g_rec_mutex_unlock (&genicam->priv->mutex);
 }
 
+ArvGcRegisterCache *
+arv_gc_get_register_cache (ArvGc *genicam, ArvGcNode *owner, gint64 address, gint64 length)
+{
+	ArvGcCacheKey key = {owner, address, length};
+	ArvGcRegisterCache *cache;
+
+	g_return_val_if_fail (ARV_IS_GC (genicam), NULL);
+
+	cache = g_hash_table_lookup (genicam->priv->register_caches, &key);
+	if (cache == NULL) {
+		cache = g_new0 (ArvGcRegisterCache, 1);
+		cache->data = g_malloc0 (length);
+		g_hash_table_insert (genicam->priv->register_caches, arv_memdup (&key, sizeof (key)), cache);
+	}
+
+	return cache;
+}
+
 guint64
 arv_gc_register_cache_error_add (ArvGc *genicam, guint64 n_errors)
 {
@@ -541,6 +591,8 @@ arv_gc_init (ArvGc *genicam)
 	genicam->priv = arv_gc_get_instance_private (genicam);
 
 	genicam->priv->nodes = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, g_object_unref);
+	genicam->priv->register_caches = g_hash_table_new_full (arv_gc_cache_key_hash, arv_gc_cache_key_equal,
+								g_free, arv_gc_register_cache_free);
 	genicam->priv->cache_policy = ARV_REGISTER_CACHE_POLICY_DISABLE;
 
 	g_rec_mutex_init (&genicam->priv->mutex);
@@ -555,6 +607,7 @@ arv_gc_finalize (GObject *object)
 		g_object_weak_unref (G_OBJECT (genicam->priv->buffer), _weak_notify_cb, genicam);
 
 	g_hash_table_unref (genicam->priv->nodes);
+	g_hash_table_unref (genicam->priv->register_caches);
 
 	g_rec_mutex_clear (&genicam->priv->mutex);
 
