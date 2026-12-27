@@ -25,6 +25,15 @@
 
 #include <arvgc.h>
 
+/* Copy of a device register, shared by the nodes of a port. A write only node has its own. */
+typedef struct {
+	gboolean valid;
+	ArvGcNode *writer;	/* Node that has written data, %NULL if it was read from the device */
+	void *data;
+} ArvGcRegisterCache;
+
+ArvGcRegisterCache *       arv_gc_get_register_cache               (ArvGc *genicam, ArvGcNode *owner,
+                                                                    gint64 address, gint64 length);
 ARV_API guint64            arv_gc_register_cache_error_add         (ArvGc *genicam, guint64 n_errors);
 
 #endif

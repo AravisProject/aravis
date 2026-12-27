@@ -1440,6 +1440,48 @@ access_mode_test (void)
 	g_object_unref (device);
 }
 
+static void
+register_cache_test (void)
+{
+	ArvDevice *device;
+	GError *error = NULL;
+	guint32 value = 0;
+
+	device = arv_fake_device_new ("TEST0", &error);
+	g_assert (ARV_IS_FAKE_DEVICE (device));
+	g_assert (error == NULL);
+
+	arv_device_set_register_cache_policy (device, ARV_REGISTER_CACHE_POLICY_ENABLE);
+
+	/* Two features in the same register, setting one must not change the other */
+	g_assert_cmpint (arv_device_get_integer_feature_value (device, "SharedRegisterSource", NULL), ==, 0);
+	arv_device_set_integer_feature_value (device, "SharedRegisterMode", 1, NULL);
+	arv_device_set_integer_feature_value (device, "SharedRegisterSource", 2, NULL);
+	arv_device_read_register (device, 0x1200, &value, NULL);
+	g_assert_cmphex (value, ==, 0x80000002);
+
+	/* A bit cleared by the device must not be set again */
+	g_assert_cmpint (arv_device_get_integer_feature_value (device, "SharedRegisterSource", NULL), ==, 2);
+	arv_device_write_register (device, 0x1200, 0x00000002, NULL);
+	arv_device_set_integer_feature_value (device, "SharedRegisterSource", 3, NULL);
+	arv_device_read_register (device, 0x1200, &value, NULL);
+	g_assert_cmphex (value, ==, 0x00000003);
+
+	/* Same thing for a write only bit, which can't be read back */
+	arv_device_set_integer_feature_value (device, "SharedRegisterStart", 1, NULL);
+	arv_device_set_integer_feature_value (device, "SharedRegisterStop", 1, NULL);
+	arv_device_read_register (device, 0x1200, &value, NULL);
+	g_assert_cmphex (value, ==, 0x20000000);
+	g_assert_cmpint (arv_device_get_integer_feature_value (device, "SharedRegisterSource", NULL), ==, 0);
+
+	/* A value written by another feature is read back from the device */
+	arv_device_set_integer_feature_value (device, "SharedRegisterMode", 1, NULL);
+	arv_device_write_register (device, 0x1200, 0x00000001, NULL);
+	g_assert_cmpint (arv_device_get_integer_feature_value (device, "SharedRegisterSource", NULL), ==, 1);
+
+	g_object_unref (device);
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -1466,6 +1508,7 @@ main (int argc, char *argv[])
 	g_test_add_func ("/genicam/category", category_test);
 	g_test_add_func ("/genicam/lock", lock_test);
 	g_test_add_func ("/genicam/access-mode", access_mode_test);
+	g_test_add_func ("/genicam/register-cache", register_cache_test);
 
 	result = g_test_run();
 

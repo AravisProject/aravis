@@ -641,6 +641,43 @@
     </StructEntry>
   </StructReg>
 
+  <MaskedIntReg Name="SharedRegisterMode">
+    <Address>0x1200</Address>
+    <Length>4</Length>
+    <AccessMode>RW</AccessMode>
+    <Endianess>BigEndian</Endianess>
+    <pPort>Device</pPort>
+    <Bit>0</Bit>
+  </MaskedIntReg>
+
+  <MaskedIntReg Name="SharedRegisterSource">
+    <Address>0x1200</Address>
+    <Length>4</Length>
+    <AccessMode>RW</AccessMode>
+    <Endianess>BigEndian</Endianess>
+    <pPort>Device</pPort>
+    <LSB>31</LSB>
+    <MSB>16</MSB>
+  </MaskedIntReg>
+
+  <MaskedIntReg Name="SharedRegisterStart">
+    <Address>0x1200</Address>
+    <Length>4</Length>
+    <AccessMode>WO</AccessMode>
+    <Endianess>BigEndian</Endianess>
+    <pPort>Device</pPort>
+    <Bit>1</Bit>
+  </MaskedIntReg>
+
+  <MaskedIntReg Name="SharedRegisterStop">
+    <Address>0x1200</Address>
+    <Length>4</Length>
+    <AccessMode>WO</AccessMode>
+    <Endianess>BigEndian</Endianess>
+    <pPort>Device</pPort>
+    <Bit>2</Bit>
+  </MaskedIntReg>
+
   <Port Name="Device" NameSpace="Standard">
   </Port>
 

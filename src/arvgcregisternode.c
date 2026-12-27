@@ -44,35 +44,6 @@
 #include <stdio.h>
 
 typedef struct {
-	gint64 address;
-	gint64 length;
-} ArvGcCacheKey;
-
-static gboolean
-arv_gc_cache_key_equal (gconstpointer v1, gconstpointer v2)
-{
-	return ((((ArvGcCacheKey *) v1)->address == ((ArvGcCacheKey *) v2)->address) &&
-		(((ArvGcCacheKey *) v1)->length == ((ArvGcCacheKey *) v2)->length));
-}
-
-static guint
-arv_gc_cache_key_hash (gconstpointer v)
-{
-	return g_int64_hash (&((ArvGcCacheKey *) v)->address);
-}
-
-static ArvGcCacheKey *
-arv_gc_cache_key_new (gint64 address, gint64 length)
-{
-	ArvGcCacheKey *key =  g_new (ArvGcCacheKey, 1);
-
-	key->address = address;
-	key->length = length;
-
-	return key;
-}
-
-typedef struct {
 	GSList *addresses;
 	GSList *swiss_knives;
 	GSList *indexes;
@@ -86,7 +57,6 @@ typedef struct {
 	GSList *invalidators;		/* #ArvGcPropertyNode */
 
 	gboolean cached;
-	GHashTable *caches;
 	guint n_cache_hits;
 	guint n_cache_misses;
 	guint n_cache_errors;
@@ -256,12 +226,15 @@ _get_endianness (ArvGcRegisterNode *self)
 }
 
 static gboolean
-_get_cached (ArvGcRegisterNode *self, ArvRegisterCachePolicy *cache_policy)
+_get_cached (ArvGcRegisterNode *self, ArvGcRegisterCache *cache, ArvRegisterCachePolicy *cache_policy)
 {
 	ArvGcRegisterNodePrivate *priv = arv_gc_register_node_get_instance_private (ARV_GC_REGISTER_NODE (self));
 	ArvGc *genicam;
 	GSList *iter;
-	gboolean cached = priv->cached;
+	gboolean cached;
+
+	/* The device may have changed what another node has written, read it back */
+	cached = priv->cached && cache->valid && (cache->writer == NULL || cache->writer == ARV_GC_NODE (self));
 
 	*cache_policy = ARV_REGISTER_CACHE_POLICY_DISABLE;
 
@@ -286,36 +259,37 @@ _get_cached (ArvGcRegisterNode *self, ArvRegisterCachePolicy *cache_policy)
 	return cached;
 }
 
-static void *
+static ArvGcRegisterCache *
 _get_cache (ArvGcRegisterNode *self, gint64 *address, gint64 *length, GError **error)
 {
 	ArvGcRegisterNodePrivate *priv = arv_gc_register_node_get_instance_private (ARV_GC_REGISTER_NODE (self));
 	GError *local_error = NULL;
-	ArvGcCacheKey key;
-	void *cache;
+	ArvGcNode *owner;
+	ArvGc *genicam;
 
-	key.address = _get_address (self, &local_error);
+	genicam = arv_gc_node_get_genicam (ARV_GC_NODE (self));
+	if (!ARV_IS_GC (genicam)) {
+		g_set_error (error, ARV_GC_ERROR, ARV_GC_ERROR_NODE_NOT_FOUND, "[%s] Node is not in a Genicam document",
+			     arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (self)));
+		return NULL;
+	}
+
+	*address = _get_address (self, &local_error);
 	if (local_error == NULL)
-		key.length = _get_length (self, &local_error);
+		*length = _get_length (self, &local_error);
 
 	if (local_error != NULL) {
 		g_propagate_error (error, local_error);
 		return NULL;
 	}
 
-	cache = g_hash_table_lookup (priv->caches, &key);
+	/* A write only register can't be read back, each node only knows what it has written itself */
+	if (arv_gc_property_node_get_access_mode (priv->access_mode, ARV_GC_ACCESS_MODE_RO) == ARV_GC_ACCESS_MODE_WO)
+		owner = ARV_GC_NODE (self);
+	else
+		owner = arv_gc_property_node_get_linked_node (priv->port);
 
-	if (cache == NULL) {
-		cache = g_malloc0 (key.length);
-		g_hash_table_replace (priv->caches, arv_gc_cache_key_new (key.address, key.length), cache);
-	}
-
-	if (address != NULL)
-		*address = key.address;
-	if (length != NULL)
-		*length = key.length;
-
-	return cache;
+	return arv_gc_get_register_cache (genicam, owner, *address, *length);
 }
 
 static ArvGcAccessMode
@@ -330,16 +304,16 @@ arv_gc_register_node_get_access_mode (ArvGcFeatureNode *gc_feature_node)
 }
 
 static void
-_read_from_port (ArvGcRegisterNode *self, gint64 address, gint64 length, void *buffer, ArvGcCachable cachable, GError **error)
+_read_from_port (ArvGcRegisterNode *self, gint64 address, gint64 length, ArvGcRegisterCache *cache, ArvGcCachable cachable, GError **error)
 {
 	ArvGcRegisterNodePrivate *priv = arv_gc_register_node_get_instance_private (ARV_GC_REGISTER_NODE (self));
 	GError *local_error = NULL;
 	ArvGcNode *port;
 	ArvRegisterCachePolicy cache_policy;
-	void *cache = NULL;
+	void *data = NULL;
 	gboolean cached;
 
-	cached = _get_cached (self, &cache_policy);
+	cached = _get_cached (self, cache, &cache_policy);
 
 	port = arv_gc_property_node_get_linked_node (priv->port);
 	if (!ARV_IS_GC_PORT (port)) {
@@ -350,31 +324,34 @@ _read_from_port (ArvGcRegisterNode *self, gint64 address, gint64 length, void *b
 		return;
 	}
 
-	if (cached && cache_policy == ARV_REGISTER_CACHE_POLICY_DEBUG) {
-		cache = g_malloc (length);
-		memcpy (cache, buffer, length);
+	if (!cached || cache_policy == ARV_REGISTER_CACHE_POLICY_DEBUG) {
+		data = g_malloc0 (length);
+		arv_gc_port_read (ARV_GC_PORT (port), data, address, length, &local_error);
 	}
-
-	if (!cached || cache_policy == ARV_REGISTER_CACHE_POLICY_DEBUG)
-		arv_gc_port_read (ARV_GC_PORT (port), buffer, address, length, &local_error);
 
 	if (local_error != NULL) {
                 g_propagate_prefixed_error (error, local_error, "[%s] ",
                                             arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (self)));
                 priv->cached = FALSE;
-                g_free (cache);
+                g_free (data);
                 return;
         }
 
 	if (cached && cache_policy == ARV_REGISTER_CACHE_POLICY_DEBUG) {
-		if (memcmp (cache, buffer, length) != 0) {
+		if (memcmp (cache->data, data, length) != 0) {
 			arv_warning_policies ("Current and cached value mismatch for '%s'\n",
 					      arv_gc_feature_node_get_name (ARV_GC_FEATURE_NODE (self)));
 			priv->n_cache_errors++;
 
                         arv_gc_register_cache_error_add (arv_gc_node_get_genicam (ARV_GC_NODE (self)), 1);
 		}
-		g_free (cache);
+	}
+
+	if (data != NULL) {
+		g_free (cache->data);
+		cache->data = data;
+		cache->valid = TRUE;
+		cache->writer = NULL;
 	}
 
 	/* Event data change at each event notification, never cache them. */
@@ -386,10 +363,11 @@ _read_from_port (ArvGcRegisterNode *self, gint64 address, gint64 length, void *b
 }
 
 static void
-_write_to_port (ArvGcRegisterNode *self, gint64 address, gint64 length, void *buffer, ArvGcCachable cachable, GError **error)
+_write_to_port (ArvGcRegisterNode *self, gint64 address, gint64 length, ArvGcRegisterCache *cache, ArvGcCachable cachable, GError **error)
 {
 	ArvGcRegisterNodePrivate *priv = arv_gc_register_node_get_instance_private (ARV_GC_REGISTER_NODE (self));
 	GError *local_error = NULL;
+	ArvGcRegisterCache *shared_cache;
 	ArvGcNode *port;
 
 	port = arv_gc_property_node_get_linked_node (priv->port);
@@ -401,8 +379,12 @@ _write_to_port (ArvGcRegisterNode *self, gint64 address, gint64 length, void *bu
 		return;
 	}
 
+	/* A write only node has its own copy, but the other nodes must read the register again */
+	shared_cache = arv_gc_get_register_cache (arv_gc_node_get_genicam (ARV_GC_NODE (self)), port, address, length);
+	shared_cache->valid = FALSE;
+
 	arv_gc_feature_node_increment_change_count (ARV_GC_FEATURE_NODE (self));
-	arv_gc_port_write (ARV_GC_PORT (port), buffer, address, length, &local_error);
+	arv_gc_port_write (ARV_GC_PORT (port), cache->data, address, length, &local_error);
 
 	if (local_error != NULL) {
                 g_propagate_prefixed_error (error, local_error, "[%s] ",
@@ -410,6 +392,9 @@ _write_to_port (ArvGcRegisterNode *self, gint64 address, gint64 length, void *bu
 		priv->cached = FALSE;
 		return;
 	}
+
+	cache->valid = TRUE;
+	cache->writer = ARV_GC_NODE (self);
 
 	if (cachable == ARV_GC_CACHABLE_WRITE_THROUGH)
 		priv->cached = TRUE;
@@ -429,7 +414,6 @@ arv_gc_register_node_init (ArvGcRegisterNode *self)
 	ArvGcRegisterNodePrivate *priv = arv_gc_register_node_get_instance_private (ARV_GC_REGISTER_NODE (self));
 
 	priv->cached = FALSE;
-	priv->caches = g_hash_table_new_full (arv_gc_cache_key_hash, arv_gc_cache_key_equal, g_free, g_free);
 	priv->n_cache_hits = 0;
 	priv->n_cache_misses = 0;
 	priv->n_cache_errors = 0;
@@ -445,7 +429,6 @@ arv_gc_register_node_finalize (GObject *self)
 	g_slist_free (priv->swiss_knives);
 	g_slist_free (priv->indexes);
 	g_slist_free (priv->invalidators);
-	g_clear_pointer (&priv->caches, g_hash_table_unref);
 
 	genicam = arv_gc_node_get_genicam (ARV_GC_NODE (self));
 	if (ARV_IS_GC (genicam)) {
@@ -499,7 +482,7 @@ arv_gc_register_node_get (ArvGcRegister *gc_register, void *buffer, guint64 leng
 {
 	ArvGcRegisterNode *gc_register_node = ARV_GC_REGISTER_NODE (gc_register);
 	GError *local_error = NULL;
-	void *cache;
+	ArvGcRegisterCache *cache;
 	gint64 address;
 	gint64 cache_length;
 
@@ -523,10 +506,10 @@ arv_gc_register_node_get (ArvGcRegister *gc_register, void *buffer, guint64 leng
 	}
 
 	if (length > cache_length) {
-		memcpy (buffer, cache, cache_length);
+		memcpy (buffer, cache->data, cache_length);
 		memset (((char *) buffer) + cache_length, 0, length - cache_length);
 	} else
-		memcpy (buffer, cache, length);
+		memcpy (buffer, cache->data, length);
 
 	arv_debug_genicam ("[GcRegisterNode::get] 0x%" G_GINT64_MODIFIER "x,%" G_GUINT64_FORMAT, address, length);
 }
@@ -536,7 +519,7 @@ arv_gc_register_node_set (ArvGcRegister *gc_register, const void *buffer, guint6
 {
 	ArvGcRegisterNode *gc_register_node = ARV_GC_REGISTER_NODE (gc_register);
 	GError *local_error = NULL;
-	void *cache;
+	ArvGcRegisterCache *cache;
 	gint64 address;
 	gint64 cache_length;
 
@@ -554,10 +537,10 @@ arv_gc_register_node_set (ArvGcRegister *gc_register, const void *buffer, guint6
 	}
 
 	if (cache_length > length) {
-		memcpy (cache, buffer, length);
-		memset (((char *) cache) + length, 0, cache_length - length);
+		memcpy (cache->data, buffer, length);
+		memset (((char *) cache->data) + length, 0, cache_length - length);
 	} else
-		memcpy (cache, buffer, cache_length);
+		memcpy (cache->data, buffer, cache_length);
 
 	_write_to_port (gc_register_node, address, cache_length, cache, _get_cachable (gc_register_node), &local_error);
 
@@ -607,7 +590,7 @@ _get_integer_value (ArvGcRegisterNode *gc_register_node,
 	gint64 value;
 	guint lsb;
 	guint msb;
-	void *cache;
+	ArvGcRegisterCache *cache;
 	gint64 address;
 	gint64 length;
 
@@ -620,7 +603,7 @@ _get_integer_value (ArvGcRegisterNode *gc_register_node,
 	}
 
 	arv_copy_memory_with_endianness (&value, sizeof (value), G_BYTE_ORDER,
-					cache, length, endianness);
+					cache->data, length, endianness);
 
 	if (is_masked) {
 		guint64 mask;
@@ -693,7 +676,7 @@ _set_integer_value (ArvGcRegisterNode *gc_register_node,
 	GError *local_error = NULL;
 	guint lsb;
 	guint msb;
-	void *cache;
+	ArvGcRegisterCache *cache;
 	gint64 address;
 	gint64 length;
 
@@ -708,6 +691,8 @@ _set_integer_value (ArvGcRegisterNode *gc_register_node,
 		guint64 mask;
 
 		if (ARV_GC_ACCESS_MODE_WO != arv_gc_register_node_get_access_mode(ARV_GC_FEATURE_NODE(gc_register_node))) {
+			/* The device may have changed the other bits, always start from a fresh read */
+			cache->valid = FALSE;
 			_read_from_port (gc_register_node, address, length, cache, cachable, &local_error);
 			if (local_error != NULL) {
 				g_propagate_error (error, local_error);
@@ -716,7 +701,7 @@ _set_integer_value (ArvGcRegisterNode *gc_register_node,
 		}
 
 		arv_copy_memory_with_endianness (&current_value, sizeof (current_value), G_BYTE_ORDER,
-						cache, length, endianness);
+						cache->data, length, endianness);
 
 		if (endianness == G_LITTLE_ENDIAN) {
 			msb = register_msb;
@@ -743,7 +728,7 @@ _set_integer_value (ArvGcRegisterNode *gc_register_node,
 	arv_debug_genicam ("[GcRegisterNode::_set_integer_value] address = 0x%" G_GINT64_MODIFIER "x, value = 0x%" G_GINT64_MODIFIER "x",
 			 _get_address (gc_register_node, NULL), value);
 
-	arv_copy_memory_with_endianness (cache, length, endianness,
+	arv_copy_memory_with_endianness (cache->data, length, endianness,
 					&value, sizeof (value), G_BYTE_ORDER);
 
 	_write_to_port (gc_register_node, address, length, cache, cachable, &local_error);
